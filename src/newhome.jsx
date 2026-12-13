@@ -99,8 +99,8 @@ export default function NewHome({
             <span className="nh-eyebrow nh-up" style={{ animationDelay: "0.05s" }}>Amrit &middot; Dry Fruits &amp; Berries</span>
             <h1 className="nh-h1">
               <span className="nh-line"><span style={{ animationDelay: "0.15s" }}>Nature&rsquo;s gold,</span></span>
-              <span className="nh-line"><span style={{ animationDelay: "0.3s" }}><em>hand-sorted</em> for</span></span>
-              <span className="nh-line"><span style={{ animationDelay: "0.45s" }}>your table.</span></span>
+              <span className="nh-line"><span style={{ animationDelay: "0.3s" }}><em>hand-sorted</em></span></span>
+              <span className="nh-line"><span style={{ animationDelay: "0.45s" }}>For you and your Family.</span></span>
             </h1>
             <p className="nh-sub nh-up" style={{ animationDelay: "0.7s" }}>
               Premium almonds, cashews, walnuts, dates and berries &mdash; picked over by hand and sealed fresh. Quality matters.
@@ -115,7 +115,7 @@ export default function NewHome({
             <div className="nh-arch">
               <div className="nh-arch-ring" />
               <div className="nh-arch-in" style={{ transform: `translateY(${parallax * 0.4}px)` }}>
-                {heroFallback && <img src={heroFallback} alt="" className="nh-arch-fallback" />}
+                {!heroOk && heroFallback && <img src={heroFallback} alt="" className="nh-arch-fallback" />}
               </div>
             </div>
             {heroOk && (
@@ -327,7 +327,7 @@ const css = `
 .nh-glow2{width:300px;height:300px;background:#1f7a5f;bottom:-120px;left:-60px;animation:nhFloat 11s ease-in-out infinite reverse}
 @keyframes nhFloat{50%{transform:translate(24px,-18px) scale(1.08)}}
 .nh-hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:center;position:relative}
-.nh-h1{font-size:clamp(38px,6.2vw,72px);line-height:1.06;margin:18px 0 20px}
+.nh-h1{font-size:clamp(34px,5vw,62px);line-height:1.06;margin:18px 0 20px}
 .nh-sub{font-size:15.5px;line-height:1.7;max-width:480px;color:rgba(247,240,222,.82);margin:0}
 .nh-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 .nh-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 26px;font-size:14px;font-weight:500;text-decoration:none;transition:transform .25s,box-shadow .25s,background .25s}
@@ -396,9 +396,9 @@ const css = `
 .nh-gift{background:radial-gradient(100% 120% at 20% 0%,#15513f,var(--g2));padding:90px 0;color:var(--ivory)}
 .nh-gift-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
 .nh-gift-p{font-size:15px;line-height:1.75;color:rgba(247,240,222,.8);max-width:460px;margin:14px 0 26px}
-.nh-gift-frame{border-radius:999px 999px 22px 22px;overflow:hidden;max-width:340px;margin:0 auto;aspect-ratio:3/4;border:1px solid rgba(227,197,122,.5);padding:10px}
-.nh-gift-frame img{width:100%;height:100%;object-fit:cover;border-radius:999px 999px 14px 14px}
-.nh-gift-empty{display:flex;align-items:center;justify-content:center;font-family:Lora,serif;font-size:36px;color:var(--gold2)}
+.nh-gift-frame{position:relative;width:100%;max-width:340px;aspect-ratio:3/4;margin:0 auto;border-radius:999px 999px 22px 22px;overflow:hidden;border:1px solid rgba(227,197,122,.5);background:#0b2a22}
+.nh-gift-frame:not(.nh-gift-empty) img{position:absolute;inset:10px;width:calc(100% - 20px)!important;height:calc(100% - 20px)!important;max-width:none!important;object-fit:cover;border-radius:999px 999px 14px 14px}
+.nh-gift-empty{position:relative;display:flex;align-items:center;justify-content:center;font-family:Lora,serif;font-size:36px;color:var(--gold2)}
 
 /* recipes / reviews */
 .nh-recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px}
