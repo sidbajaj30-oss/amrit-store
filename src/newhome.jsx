@@ -73,7 +73,8 @@ export default function NewHome({
   }, []);
 
   const inStock = products.filter((p) => p.inStock !== false);
-  const best = (inStock.filter((p) => p.bestseller).length ? inStock.filter((p) => p.bestseller) : inStock).slice(0, 4);
+  const pool = inStock.filter((p) => p.bestseller).length ? inStock.filter((p) => p.bestseller) : inStock;
+  const best = [...pool.filter((p) => imgOf(p)), ...pool.filter((p) => !imgOf(p))].slice(0, 4);
   const heroFallback = imgOf(best[0]);
   const giftProduct = products.find((p) => /gift/i.test(p.category || "") && p.inStock !== false);
   const parallax = Math.min(scrollY, 600) * 0.12;
@@ -117,16 +118,16 @@ export default function NewHome({
               <div className="nh-arch-in" style={{ transform: `translateY(${parallax * 0.4}px)` }}>
                 {!heroOk && heroFallback && <img src={heroFallback} alt="" className="nh-arch-fallback" />}
               </div>
+              {heroOk && (
+                <img
+                  src="/hero-bowl.png"
+                  alt="A bowl of premium dry fruits"
+                  className="nh-bowl"
+                  style={{ transform: `translate(-50%, ${-parallax}px)` }}
+                  onError={() => setHeroOk(false)}
+                />
+              )}
             </div>
-            {heroOk && (
-              <img
-                src="/hero-bowl.png"
-                alt="A bowl of premium dry fruits"
-                className="nh-bowl"
-                style={{ transform: `translate(-50%, ${-parallax}px)` }}
-                onError={() => setHeroOk(false)}
-              />
-            )}
             <span className="nh-spark nh-s1" /><span className="nh-spark nh-s2" /><span className="nh-spark nh-s3" />
           </div>
         </div>
@@ -161,8 +162,8 @@ export default function NewHome({
                 return (
                   <R key={p.category} delay={i * 70}>
                     <button className="nh-cat" onClick={() => { onCategory && onCategory(p.category); goTo("catalog"); }}>
-                      <span className="nh-cat-arch">
-                        {src ? <img src={src} alt={p.category} loading="lazy" /> : <b>{(p.category || "A")[0]}</b>}
+                      <span className={`nh-cat-arch ${src ? "" : "nh-cat-ph"}`}>
+                        {src ? <img src={src} alt={p.category} loading="lazy" /> : (logo ? <img src={logo} alt="" className="nh-ph-logo" /> : <b>{(p.category || "A")[0]}</b>)}
                       </span>
                       <span className="nh-cat-name">{p.category}</span>
                     </button>
@@ -231,7 +232,9 @@ export default function NewHome({
             {giftProduct && imgOf(giftProduct) ? (
               <div className="nh-gift-frame"><img src={imgOf(giftProduct)} alt={giftProduct.name} loading="lazy" /></div>
             ) : (
-              <div className="nh-gift-frame nh-gift-empty">{logo ? <img src={logo} alt="Amrit" style={{ width: 120, borderRadius: "50%" }} /> : "Amrit"}</div>
+              <div className="nh-gift-frame nh-gift-empty">
+                {heroOk ? <img src="/hero-bowl.png" alt="Premium dry fruits" className="nh-gift-bowl" loading="lazy" onError={() => setHeroOk(false)} /> : (logo ? <img src={logo} alt="Amrit" style={{ width: 120, borderRadius: "50%" }} /> : "Amrit")}
+              </div>
             )}
           </R>
         </div>
@@ -343,8 +346,8 @@ const css = `
 @keyframes nhPulse{50%{opacity:.35;transform:scale(1.03)}}
 .nh-arch-in{position:absolute;inset:0;border-radius:999px 999px 20px 20px;overflow:hidden;background:linear-gradient(180deg,#1b6a54,#0c2f26);box-shadow:0 30px 60px rgba(0,0,0,.35);will-change:transform}
 .nh-arch-fallback{width:100%;height:100%;object-fit:cover;opacity:.55}
-.nh-bowl{position:absolute;left:50%;bottom:-18px;width:min(420px,92%);filter:drop-shadow(0 22px 24px rgba(0,0,0,.4));animation:nhBowl 6s ease-in-out infinite;will-change:transform}
-@keyframes nhBowl{50%{margin-bottom:10px}}
+.nh-bowl{position:absolute;left:50%;bottom:7%;width:138%;max-width:none!important;height:auto!important;filter:drop-shadow(0 22px 24px rgba(0,0,0,.45));animation:nhBowl 6s ease-in-out infinite;will-change:transform;z-index:2}
+@keyframes nhBowl{50%{bottom:9%}}
 .nh-spark{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--gold2);box-shadow:0 0 14px var(--gold2);animation:nhSpark 4s ease-in-out infinite}
 .nh-s1{top:14%;left:6%}.nh-s2{top:40%;right:2%;animation-delay:1.2s}.nh-s3{bottom:26%;left:0;animation-delay:2.2s}
 @keyframes nhSpark{0%,100%{opacity:0;transform:scale(.4) translateY(0)}50%{opacity:1;transform:scale(1) translateY(-14px)}}
@@ -368,12 +371,14 @@ const css = `
 .nh-muted{font-size:13px;opacity:.65;margin-left:6px}
 
 /* categories */
-.nh-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 18px}
+.nh-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:28px 20px}
 .nh-cat{background:none;border:0;padding:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
-.nh-cat-arch{width:100%;max-width:170px;aspect-ratio:3/4;border-radius:999px 999px 14px 14px;overflow:hidden;background:linear-gradient(180deg,#1b6a54,#0c2f26);display:flex;align-items:center;justify-content:center;color:var(--gold2);font-size:44px;font-family:Lora,serif;box-shadow:0 10px 24px rgba(15,58,46,.15);transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .5s}
-.nh-cat-arch img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
-.nh-cat:hover .nh-cat-arch{transform:translateY(-8px);box-shadow:0 22px 36px rgba(15,58,46,.28)}
-.nh-cat:hover .nh-cat-arch img{transform:scale(1.08)}
+.nh-cat-arch{width:100%;aspect-ratio:1/1;border-radius:22px;overflow:hidden;background:#f3ead2;border:1px solid rgba(201,162,75,.35);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(15,58,46,.10);transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .5s,border-color .5s}
+.nh-cat-arch img{width:100%;height:100%;object-fit:contain;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.nh-cat-ph{background:linear-gradient(160deg,#15513f,#0b2a22)}
+.nh-cat-arch img.nh-ph-logo{width:46%!important;height:auto!important;max-width:none!important;border-radius:50%;opacity:.9;box-shadow:0 0 0 2px rgba(227,197,122,.5)}
+.nh-cat:hover .nh-cat-arch{transform:translateY(-8px);box-shadow:0 20px 34px rgba(15,58,46,.22);border-color:var(--gold)}
+.nh-cat:hover .nh-cat-arch img:not(.nh-ph-logo){transform:scale(1.06)}
 .nh-cat-name{font-size:14px;font-weight:500}
 
 /* products */
@@ -398,6 +403,8 @@ const css = `
 .nh-gift-p{font-size:15px;line-height:1.75;color:rgba(247,240,222,.8);max-width:460px;margin:14px 0 26px}
 .nh-gift-frame{position:relative;width:100%;max-width:340px;aspect-ratio:3/4;margin:0 auto;border-radius:999px 999px 22px 22px;overflow:hidden;border:1px solid rgba(227,197,122,.5);background:#0b2a22}
 .nh-gift-frame:not(.nh-gift-empty) img{position:absolute;inset:10px;width:calc(100% - 20px)!important;height:calc(100% - 20px)!important;max-width:none!important;object-fit:cover;border-radius:999px 999px 14px 14px}
+.nh-gift-bowl{width:100%;max-width:none!important;height:auto;filter:drop-shadow(0 18px 20px rgba(0,0,0,.45));animation:nhBowl2 6s ease-in-out infinite}
+@keyframes nhBowl2{50%{transform:translateY(-8px)}}
 .nh-gift-empty{position:relative;display:flex;align-items:center;justify-content:center;font-family:Lora,serif;font-size:36px;color:var(--gold2)}
 
 /* recipes / reviews */
