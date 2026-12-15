@@ -74,11 +74,21 @@ export default function NewHome({
 
   const inStock = products.filter((p) => p.inStock !== false);
   const pool = inStock.filter((p) => p.bestseller).length ? inStock.filter((p) => p.bestseller) : inStock;
-  const best = [...pool.filter((p) => imgOf(p)), ...pool.filter((p) => !imgOf(p))].slice(0, 4);
+  const rest = inStock.filter((p) => !pool.includes(p));
+  const ranked = [...pool, ...rest];
+  const best = [...ranked.filter((p) => imgOf(p)), ...ranked.filter((p) => !imgOf(p))].slice(0, 4);
   const heroFallback = imgOf(best[0]);
   const giftProduct = products.find((p) => /gift/i.test(p.category || "") && p.inStock !== false);
   const parallax = Math.min(scrollY, 600) * 0.12;
 
+  const giftTile = categoryTiles.find((p) => /gift|hamper|box/i.test(p.category || ""));
+  const waDigits = (settings.whatsapp || "").replace(/[^0-9]/g, "");
+  const giftLabel = giftTile ? "Explore gifts" : waDigits ? "Enquire about gifts" : "Explore gifts";
+  const onGift = () => {
+    if (giftTile) { onCategory && onCategory(giftTile.category); goTo("catalog"); }
+    else if (waDigits) window.open(`https://wa.me/${waDigits.length === 10 ? "91" + waDigits : waDigits}?text=${encodeURIComponent("Hi, I'd like to enquire about Amrit gift packs.")}`, "_blank", "noopener");
+    else goCatalog();
+  };
   const goCatalog = () => { onCategory && onCategory("ALL"); goTo("catalog"); };
 
   return (
@@ -96,7 +106,6 @@ export default function NewHome({
         <div className="nh-glow nh-glow2" />
         <div className="nh-wrap nh-hero-grid">
           <div className="nh-hero-copy">
-            {logo && <img src={logo} alt="Amrit" className="nh-up nh-logo" style={{ animationDelay: "0s" }} />}
             <span className="nh-eyebrow nh-up" style={{ animationDelay: "0.05s" }}>Amrit &middot; Dry Fruits &amp; Berries</span>
             <h1 className="nh-h1">
               <span className="nh-line"><span style={{ animationDelay: "0.15s" }}>Nature&rsquo;s gold,</span></span>
@@ -123,7 +132,7 @@ export default function NewHome({
                   src="/hero-bowl.png"
                   alt="A bowl of premium dry fruits"
                   className="nh-bowl"
-                  style={{ transform: `translate(-50%, ${-parallax}px)` }}
+                  style={{ transform: `translateY(${-parallax}px)` }}
                   onError={() => setHeroOk(false)}
                 />
               )}
@@ -216,26 +225,20 @@ export default function NewHome({
       )}
 
       {/* GIFTING */}
-      <section className="nh-gift">
-        <div className="nh-wrap nh-gift-grid">
+      <section className="nh-gift" id="gifting">
+        <div className="nh-wrap nh-gift-center">
           <R>
             <span className="nh-eyebrow">Gifting</span>
             <h2 className="nh-h2 light">Gifts that carry <em>blessings</em></h2>
             <p className="nh-gift-p">
               Festivals, weddings, a first salary, a thank-you &mdash; dry fruits are a gift that says you cared. Choose a pack, we&rsquo;ll seal it fresh.
             </p>
-            <button className="nh-btn nh-btn-gold" onClick={() => (giftProduct ? goToProduct(giftProduct.id) : goCatalog())}>
-              {giftProduct ? `See ${giftProduct.name}` : "Explore gifts"} <span aria-hidden>&rarr;</span>
+            <div className="nh-occ">
+              {["Festivals", "Weddings", "First salary", "Thank-you"].map((o) => <span key={o}>{o}</span>)}
+            </div>
+            <button className="nh-btn nh-btn-gold" onClick={onGift}>
+              {giftLabel} <span aria-hidden>&rarr;</span>
             </button>
-          </R>
-          <R delay={150} className="nh-gift-art">
-            {giftProduct && imgOf(giftProduct) ? (
-              <div className="nh-gift-frame"><img src={imgOf(giftProduct)} alt={giftProduct.name} loading="lazy" /></div>
-            ) : (
-              <div className="nh-gift-frame nh-gift-empty">
-                {heroOk ? <img src="/hero-bowl.png" alt="Premium dry fruits" className="nh-gift-bowl" loading="lazy" onError={() => setHeroOk(false)} /> : (logo ? <img src={logo} alt="Amrit" style={{ width: 120, borderRadius: "50%" }} /> : "Amrit")}
-              </div>
-            )}
           </R>
         </div>
       </section>
@@ -304,7 +307,7 @@ export default function NewHome({
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Poppins:wght@300;400;500;600&display=swap');
-.nh{--g:#0F3A2E;--g2:#0B2A22;--gold:#C9A24B;--gold2:#E3C57A;--ivory:#F7F0DE;--ink:#1B1712;font-family:Poppins,system-ui,sans-serif;color:var(--ink);overflow-x:clip}
+.nh{--g:#0F3A2E;--g2:#0B2A22;--gold:#C9A24B;--gold2:#E3C57A;--ivory:#F7F0DE;--ink:#1B1712;font-family:Poppins,system-ui,sans-serif;color:var(--ink);overflow-x:clip;margin-bottom:-20px}
 .nh *{box-sizing:border-box}
 .nh h1,.nh h2,.nh h3{font-family:Lora,Georgia,serif;font-weight:500;margin:0}
 .nh em{font-style:italic;color:var(--gold)}
@@ -330,7 +333,7 @@ const css = `
 .nh-glow2{width:300px;height:300px;background:#1f7a5f;bottom:-120px;left:-60px;animation:nhFloat 11s ease-in-out infinite reverse}
 @keyframes nhFloat{50%{transform:translate(24px,-18px) scale(1.08)}}
 .nh-hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:center;position:relative}
-.nh-h1{font-size:clamp(34px,5vw,62px);line-height:1.06;margin:18px 0 20px}
+.nh-h1{font-size:clamp(34px,5vw,62px);line-height:1.06;margin:18px 0 28px}
 .nh-sub{font-size:15.5px;line-height:1.7;max-width:480px;color:rgba(247,240,222,.82);margin:0}
 .nh-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 .nh-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 26px;font-size:14px;font-weight:500;text-decoration:none;transition:transform .25s,box-shadow .25s,background .25s}
@@ -346,7 +349,7 @@ const css = `
 @keyframes nhPulse{50%{opacity:.35;transform:scale(1.03)}}
 .nh-arch-in{position:absolute;inset:0;border-radius:999px 999px 20px 20px;overflow:hidden;background:linear-gradient(180deg,#1b6a54,#0c2f26);box-shadow:0 30px 60px rgba(0,0,0,.35);will-change:transform}
 .nh-arch-fallback{width:100%;height:100%;object-fit:cover;opacity:.55}
-.nh-bowl{position:absolute;left:50%;bottom:7%;width:138%;max-width:none!important;height:auto!important;filter:drop-shadow(0 22px 24px rgba(0,0,0,.45));animation:nhBowl 6s ease-in-out infinite;will-change:transform;z-index:2}
+.nh-bowl{position:absolute;left:-12%;bottom:6%;width:124%;max-width:none!important;height:auto!important;filter:drop-shadow(0 22px 24px rgba(0,0,0,.45));animation:nhBowl 6s ease-in-out infinite;will-change:transform;z-index:2}
 @keyframes nhBowl{50%{bottom:9%}}
 .nh-spark{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--gold2);box-shadow:0 0 14px var(--gold2);animation:nhSpark 4s ease-in-out infinite}
 .nh-s1{top:14%;left:6%}.nh-s2{top:40%;right:2%;animation-delay:1.2s}.nh-s3{bottom:26%;left:0;animation-delay:2.2s}
@@ -399,6 +402,10 @@ const css = `
 
 /* gifting */
 .nh-gift{background:radial-gradient(100% 120% at 20% 0%,#15513f,var(--g2));padding:90px 0;color:var(--ivory)}
+.nh-gift-center{text-align:center}
+.nh-gift-center .nh-gift-p{margin:14px auto 22px}
+.nh-occ{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:28px}
+.nh-occ span{border:1px solid rgba(227,197,122,.45);color:var(--gold2);border-radius:999px;padding:8px 18px;font-size:13px}
 .nh-gift-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
 .nh-gift-p{font-size:15px;line-height:1.75;color:rgba(247,240,222,.8);max-width:460px;margin:14px 0 26px}
 .nh-gift-frame{position:relative;width:100%;max-width:340px;aspect-ratio:3/4;margin:0 auto;border-radius:999px 999px 22px 22px;overflow:hidden;border:1px solid rgba(227,197,122,.5);background:#0b2a22}
