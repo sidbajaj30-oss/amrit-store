@@ -36,6 +36,14 @@ const SEED_PRODUCTS = [
 ];
 
 const rupee = (n) => "\u20B9" + Number(n || 0).toLocaleString("en-IN");
+const RichText = ({ text }) => {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((p, i) =>
+    p.length > 4 && p.startsWith("**") && p.endsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong>
+    : p.length > 2 && p.startsWith("*") && p.endsWith("*") ? <em key={i}>{p.slice(1, -1)}</em>
+    : <React.Fragment key={i}>{p}</React.Fragment>
+  );
+};
 const slug = (s) => "p_" + s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") + "_" + Math.random().toString(36).slice(2, 6);
 function waConfirmationLink(order) {
   const digits = (order.customer.phone || "").replace(/[^0-9]/g, "");
@@ -2444,7 +2452,7 @@ export default function AmritStore() {
             <div className="mt-8 grid sm:grid-cols-2 gap-10 items-start">
               <div>
                 {settings.aboutPhoto ? (
-                  <img src={settings.aboutPhoto} alt={settings.aboutTitle || "Amrit"} className="w-full rounded-2xl" style={{ aspectRatio: "4/5", objectFit: "cover" }} />
+                  <img src={settings.aboutPhoto} alt={settings.aboutTitle || "Amrit"} className="w-full rounded-2xl" style={{ height: "auto" }} />
                 ) : (
                   <div className="w-full rounded-2xl flex items-center justify-center border" style={{ aspectRatio: "4/5", borderColor: "rgba(33,29,26,0.15)", background: "var(--cream)" }}>
                     <LogoMark size={90} />
@@ -2453,7 +2461,7 @@ export default function AmritStore() {
               </div>
               <div className="text-sm" style={{ lineHeight: 1.8, opacity: 0.85 }}>
                 {settings.aboutStory ? (
-                  settings.aboutStory.split("\n").filter(Boolean).map((para, i) => <p key={i} className="mb-4">{para}</p>)
+                  settings.aboutStory.split("\n").filter(Boolean).map((para, i) => <p key={i} className="mb-4"><RichText text={para} /></p>)
                 ) : (
                   <p style={{ opacity: 0.6 }}>The Amrit story isn't written yet — add it in Manage &rarr; Settings &rarr; About Us.</p>
                 )}
@@ -2467,7 +2475,7 @@ export default function AmritStore() {
                 <div className="max-w-4xl mx-auto px-5 py-14 grid sm:grid-cols-2 gap-10 items-center">
                   <div className={i % 2 === 1 ? "sm:order-2" : ""}>
                     {s.image ? (
-                      <img src={s.image} alt={s.heading} className="w-full rounded-2xl" style={{ aspectRatio: "4/3", objectFit: "cover" }} />
+                      <img src={s.image} alt={s.heading} className="w-full rounded-2xl" style={{ height: "auto" }} />
                     ) : (
                       <div className="w-full rounded-2xl flex items-center justify-center border" style={{ aspectRatio: "4/3", borderColor: "rgba(33,29,26,0.15)", background: "var(--cream)" }}>
                         <LogoMark size={60} />
@@ -2477,7 +2485,7 @@ export default function AmritStore() {
                   <div className={i % 2 === 1 ? "sm:order-1" : ""}>
                     <h3 style={{ fontFamily: "Fraunces, serif", fontSize: 24 }}>{s.heading}</h3>
                     <div className="mt-3 text-sm" style={{ lineHeight: 1.8, opacity: 0.85 }}>
-                      {s.text.split("\n").filter(Boolean).map((para, pi) => <p key={pi} className="mb-3">{para}</p>)}
+                      {s.text.split("\n").filter(Boolean).map((para, pi) => <p key={pi} className="mb-3"><RichText text={para} /></p>)}
                     </div>
                   </div>
                 </div>
