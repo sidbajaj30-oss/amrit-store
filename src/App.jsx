@@ -1378,7 +1378,14 @@ export default function AmritStore() {
   const removeCoupon = () => { setAppliedCoupon(null); setCouponCode(""); setCouponError(""); };
 
 
+  const [cartToast, setCartToast] = useState(null);
+  useEffect(() => {
+    if (!cartToast) return;
+    const t = setTimeout(() => setCartToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [cartToast]);
   const addToCart = (product, variantIdx, addQty = 1) => {
+    setCartToast({ name: product.name, t: Date.now() });
     const v = product.variants[variantIdx];
     const key = `${product.id}::${variantIdx}`;
     setCart((c) => ({
@@ -1613,7 +1620,7 @@ export default function AmritStore() {
           <nav className="hidden sm:flex items-center gap-7" style={{ fontSize: 14 }}>
             <button onClick={() => goTo("home")} className={`amrit-focus ${page === "home" ? "font-semibold" : ""}`}>Home</button>
             <button onClick={() => { setCategoryFilter(null); goTo("catalog"); }} className={`amrit-focus ${page === "catalog" ? "font-semibold" : ""}`}>Shop</button>
-            <button onClick={() => goTo("about")} className={`amrit-focus ${page === "about" ? "font-semibold" : ""}`}>About</button>
+            <button onClick={() => goTo("about")} className={`amrit-focus ${page === "about" ? "font-semibold" : ""}`}>About us</button>
             <div className="relative">
               {searchOpen ? (
                 <div className="flex items-center gap-1.5 border rounded-full px-3 py-1.5" style={{ borderColor: "rgba(33,29,26,0.2)" }}>
@@ -1678,7 +1685,7 @@ export default function AmritStore() {
             ))}
             <button className="text-left py-1" onClick={() => goTo("home")}>Home</button>
             <button className="text-left py-1" onClick={() => { setCategoryFilter(null); goTo("catalog"); }}>Shop</button>
-            <button className="text-left py-1" onClick={() => goTo("about")}>About</button>
+            <button className="text-left py-1" onClick={() => goTo("about")}>About us</button>
             <button className="text-left py-1" onClick={() => goTo("cart")}>Cart ({cartCount})</button>
           </div>
         )}
@@ -3485,6 +3492,13 @@ export default function AmritStore() {
         </section>
       )}
       </main>
+
+      {cartToast && page !== "cart" && page !== "checkout" && (
+        <div role="status" style={{ position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 60, background: "var(--ink)", color: "var(--ivory)", borderRadius: 999, padding: "10px 12px 10px 18px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(0,0,0,.3)", maxWidth: "92vw", fontSize: 14 }}>
+          <span>Added to cart</span>
+          <button onClick={() => { setCartToast(null); goTo("cart"); }} style={{ background: "var(--gold)", color: "var(--ink)", borderRadius: 999, padding: "8px 16px", fontWeight: 600 }}>Go to cart</button>
+        </div>
+      )}
 
       <footer className="border-t mt-4" style={{ borderColor: "rgba(33,29,26,0.1)", background: "var(--ink)", color: "var(--ivory)" }}>
         <div className="max-w-6xl mx-auto px-5 py-10 grid sm:grid-cols-3 gap-8 text-sm" style={{ opacity: 0.85 }}>

@@ -294,8 +294,8 @@ export default function NewHome({
       {settings.instagram && (
         <section className="nh-ig">
           <R>
-            {logo && <img src={logo} alt="Amrit" style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover" }} />}
-            <h2 className="nh-h2 light" style={{ marginTop: 14 }}>Join the <em>Fam</em></h2>
+            {logo && <img src={logo} alt="Amrit" style={{ display: "block", margin: "0 auto", width: 104, height: 104, borderRadius: "50%", objectFit: "cover", boxShadow: "0 0 0 3px rgba(227,197,122,.55), 0 14px 30px rgba(0,0,0,.35)" }} />}
+            <h2 className="nh-h2 light" style={{ marginTop: 20 }}>Join the <em>Fam</em></h2>
             <p className="nh-gift-p" style={{ margin: "8px auto 20px" }}>New arrivals and the occasional offer &mdash; on Instagram.</p>
             <a className="nh-btn nh-btn-gold" href={`https://instagram.com/${settings.instagram.replace(/^@/, "")}`} target="_blank" rel="noopener noreferrer">Follow {settings.instagram}</a>
           </R>
@@ -349,7 +349,7 @@ const css = `
 @keyframes nhPulse{50%{opacity:.35;transform:scale(1.03)}}
 .nh-arch-in{position:absolute;inset:0;border-radius:999px 999px 20px 20px;overflow:hidden;background:linear-gradient(180deg,#1b6a54,#0c2f26);box-shadow:0 30px 60px rgba(0,0,0,.35);will-change:transform}
 .nh-arch-fallback{width:100%;height:100%;object-fit:cover;opacity:.55}
-.nh-bowl{position:absolute;left:-12%;bottom:6%;width:124%;max-width:none!important;height:auto!important;filter:drop-shadow(0 22px 24px rgba(0,0,0,.45));animation:nhBowl 6s ease-in-out infinite;will-change:transform;z-index:2}
+.nh-bowl{position:absolute;left:-9%;bottom:6%;width:124%;max-width:none!important;height:auto!important;filter:drop-shadow(0 22px 24px rgba(0,0,0,.45));animation:nhBowl 6s ease-in-out infinite;will-change:transform;z-index:2}
 @keyframes nhBowl{50%{bottom:9%}}
 .nh-spark{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--gold2);box-shadow:0 0 14px var(--gold2);animation:nhSpark 4s ease-in-out infinite}
 .nh-s1{top:14%;left:6%}.nh-s2{top:40%;right:2%;animation-delay:1.2s}.nh-s3{bottom:26%;left:0;animation-delay:2.2s}
@@ -436,6 +436,7 @@ const css = `
   .nh-sec{padding:60px 0}
 }
 @media(prefers-reduced-motion:reduce){
-  .nh *,.nh-rv,.nh-up,.nh-line>span{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
+  .nh-rv,.nh-up,.nh-line>span{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
+  .nh-cat:hover .nh-cat-arch,.nh-prod:hover{transform:none!important}
 }
 `;
