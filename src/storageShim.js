@@ -93,7 +93,24 @@ window.auth = {
     return (data || []).map((d) => ({ id: d.id, name: d.name, username: d.username, role: d.role }));
   },
 
-  async removeTeamMember(id) {
+  async resetMemberPassword(memberId, newPassword) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const requesterToken = sessionData?.session?.access_token || null;
+    const res = await fetch("/api/reset-team-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId, newPassword, requesterToken }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "Could not reset the password.");
+  },
+
+  async changeOwnPassword(newPassword) {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+  },
+
+  async removeTeamMember(id) {  
     const { error } = await supabase.from("profiles").delete().eq("id", id);
     if (error) throw new Error(error.message);
   },
