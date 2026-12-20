@@ -762,6 +762,21 @@ export default function AmritStore() {
     await loadTeam();
   };
 
+  const resetMemberPassword = async (m) => {
+    setTeamError("");
+    const pw = window.prompt(m.id === currentUser.id ? "Type your new password (at least 8 characters):" : `Type a new password for ${m.name} (at least 8 characters):`);
+    if (!pw) return;
+    if (pw.length < 8) { setTeamError("Use at least 8 characters for the password."); return; }
+    try {
+      if (m.id === currentUser.id) await window.auth.changeOwnPassword(pw);
+      else await window.auth.resetMemberPassword(m.id, pw);
+      setTeamNote(m.id === currentUser.id ? "Your password was changed" : `Password updated for ${m.name}`);
+      setTimeout(() => setTeamNote(""), 3000);
+    } catch (err) {
+      setTeamError(err?.message || "Could not update the password.");
+    }
+  };
+
   // Load catalog from persistent storage on mount.
   // IMPORTANT: this never writes anything back automatically. If no catalog
   // key exists at all (or it can't be read), we show the starter demo
@@ -3286,6 +3301,7 @@ export default function AmritStore() {
                     <div className="flex-1">
                       <h4 className="font-semibold text-sm">{m.name} {m.id === currentUser.id && <span style={{ opacity: 0.5, fontWeight: 400 }}>(you)</span>}</h4>
                       <p className="text-xs" style={{ opacity: 0.6 }}>@{m.username} &middot; {m.role === "owner" ? "Owner" : "Staff"}</p>
+                      <button onClick={() => resetMemberPassword(m)} className="text-xs underline amrit-focus mt-1" style={{ opacity: 0.75 }}>{m.id === currentUser.id ? "Change my password" : "Reset password"}</button>
                     </div>
                     {m.id !== currentUser.id && (
                       <button onClick={() => removeTeamMember(m.id)} className="amrit-focus" style={{ opacity: 0.5 }}><Trash2 size={16} /></button>
