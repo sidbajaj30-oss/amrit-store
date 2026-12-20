@@ -2637,7 +2637,7 @@ export default function AmritStore() {
           ) : !currentUser ? (
             <div className="max-w-sm mx-auto py-16">
               <div className="flex justify-center mb-5"><LogoMark size={52} /></div>
-              {(teamMembers || []).length === 0 ? (
+              {false ? (
                 <>
                   <h2 className="text-center" style={{ fontFamily: "Fraunces, serif", fontSize: 26 }}>Create your owner account</h2>
                   <p className="mt-2 text-sm text-center" style={{ opacity: 0.7, lineHeight: 1.6 }}>
