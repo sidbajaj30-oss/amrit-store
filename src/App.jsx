@@ -10,6 +10,11 @@ const DEFAULT_SETTINGS = {
   whatsapp: "",
   address: "Khandwa, Madhya Pradesh, India",
   fssai: "",
+  statYears: "40+",
+  statYearsLabel: "Years of Sheetalam Mart",
+  statParcels: "Thousands",
+  statParcelsLabel: "of parcels sent across India",
+  statFssai: "FSSAI",
   gstin: "",
   instagram: "",
   freeShippingThreshold: 1500,
@@ -3439,6 +3444,17 @@ export default function AmritStore() {
                   Delivery charge below that (₹)
                   <input type="text" inputMode="numeric" value={settingsDraft.shippingCharge} onChange={(e) => setSettingsDraft((s) => ({ ...s, shippingCharge: e.target.value.replace(/[^0-9]/g, "") }))} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
                 </label>
+              </div>
+              <h3 className="font-semibold mt-8 mb-1">Homepage numbers</h3>
+              <p className="text-xs mb-3" style={{ opacity: 0.6, lineHeight: 1.6 }}>
+                The big numbers strip on the homepage. Edit the text freely. Leave the big text empty to hide that item. The FSSAI number itself comes from the FSSAI field above.
+              </p>
+              <div className="grid sm:grid-cols-2 gap-3 mb-6">
+                <input value={settingsDraft.statYears || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statYears: e.target.value }))} placeholder="Big text, e.g. 40+" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                <input value={settingsDraft.statYearsLabel || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statYearsLabel: e.target.value }))} placeholder="Small text, e.g. Years of Sheetalam Mart" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                <input value={settingsDraft.statParcels || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statParcels: e.target.value }))} placeholder="Big text, e.g. Thousands" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                <input value={settingsDraft.statParcelsLabel || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statParcelsLabel: e.target.value }))} placeholder="Small text, e.g. of parcels sent across India" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                <input value={settingsDraft.statFssai ?? ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statFssai: e.target.value }))} placeholder="Licence big text, e.g. FSSAI (empty hides it)" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
               </div>
               <input value={settingsDraft.deliveryEstimate} onChange={(e) => setSettingsDraft((s) => ({ ...s, deliveryEstimate: e.target.value }))} placeholder="Delivery time estimate (e.g. 3–5 business days)" className="mt-3 w-full border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
               <textarea value={settingsDraft.deliveryAreasNote} onChange={(e) => setSettingsDraft((s) => ({ ...s, deliveryAreasNote: e.target.value }))} placeholder="Delivery areas note" rows={2} className="mt-3 w-full border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
