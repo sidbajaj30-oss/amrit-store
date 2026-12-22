@@ -142,6 +142,11 @@ window.ordersApi = {
     });
     if (error) throw error;
   },
+  async stateCounts() {
+    const { data, error } = await supabase.rpc("state_order_counts");
+    if (error) return [];
+    return data || [];
+  },
   async update(id, patch) {
     const dbPatch = {};
     if (patch.status) dbPatch.status = patch.status;
@@ -203,6 +208,16 @@ window.reviewsApi = {
       product_name: review.productName || null,
     });
     if (error) throw error;
+  },
+  async insertApproved(review) {
+    const { data, error } = await supabase
+      .from("reviews")
+      .insert({ name: review.name, rating: review.rating, text: review.text, image: null, status: "pending" })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const { error: e2 } = await supabase.from("reviews").update({ status: "approved" }).eq("id", data.id);
+    if (e2) throw e2;
   },
   async approve(id) {
     const { error } = await supabase.from("reviews").update({ status: "approved" }).eq("id", id);
