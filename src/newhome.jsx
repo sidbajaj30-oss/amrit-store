@@ -45,6 +45,88 @@ function Stars({ value = 5, size = 14 }) {
   );
 }
 
+
+function CountUp({ to, suffix = "" }) {
+  const [ref, shown] = useReveal();
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (!shown) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { setV(to); return; }
+    let raf = 0; const t0 = performance.now(), dur = 1400;
+    const tick = (t) => { const k = Math.min(1, (t - t0) / dur); setV(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [shown, to]);
+  return <span ref={ref}>{v.toLocaleString("en-IN")}{suffix}</span>;
+}
+
+function statBig(v) {
+  const t = String(v || "").trim();
+  if (!t) return null;
+  const m = t.match(/^(\d[\d,]*)(\+?)$/);
+  return m ? <CountUp to={Number(m[1].replace(/,/g, ""))} suffix={m[2]} /> : t;
+}
+
+const STATE_ALIAS = { "ladakh": "jammu and kashmir", "jammu & kashmir": "jammu and kashmir", "dadra and nagar haveli and daman and diu": "dadra and nagar haveli", "daman and diu": "dadra and nagar haveli", "orissa": "odisha", "uttaranchal": "uttarakhand", "pondicherry": "puducherry", "nct of delhi": "delhi" };
+const normState = (n) => { const k = String(n || "").trim().toLowerCase(); return STATE_ALIAS[k] || k; };
+
+function IndiaMap({ stats }) {
+  const [map, setMap] = useState(null);
+  const [sel, setSel] = useState(null);
+  useEffect(() => { import("./indiaMap.js").then((m) => setMap(m.default)).catch(() => {}); }, []);
+  const byName = {};
+  stats.forEach((s) => {
+    const k = normState(s.state);
+    const o = byName[k] || { orders: 0, customers: 0 };
+    o.orders += Number(s.orders) || 0; o.customers += Number(s.customers) || 0;
+    byName[k] = o;
+  });
+  const max = Math.max(1, ...Object.values(byName).map((o) => o.orders));
+  const top = Object.entries(byName).sort((a, b) => b[1].orders - a[1].orders)[0];
+  const active = sel || (map && top ? map.locations.find((l) => normState(l.name) === top[0]) : null);
+  const info = active ? byName[normState(active.name)] : null;
+  if (!map) return <div className="nh-map-wait" />;
+  return (
+    <div className="nh-map-grid">
+      <div className="nh-map-box">
+        <svg viewBox={map.viewBox} role="img" aria-label="Map of India showing states Amrit has delivered to" className="nh-map-svg">
+          {map.locations.map((l) => {
+            const o = byName[normState(l.name)];
+            const on = !!(o && o.orders);
+            const isSel = active && active.id === l.id;
+            return (
+              <path key={l.id} d={l.path}
+                className={`nh-st ${on ? "on" : ""} ${isSel ? "sel" : ""}`}
+                style={on ? { fill: `rgba(227,197,122,${0.35 + 0.65 * (o.orders / max)})` } : undefined}
+                tabIndex={0}
+                onMouseEnter={() => setSel(l)} onFocus={() => setSel(l)} onClick={() => setSel(l)}>
+                <title>{l.name}</title>
+              </path>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="nh-map-info">
+        {active ? (
+          <>
+            <span className="nh-eyebrow">{active.name}</span>
+            {info && info.orders ? (
+              <>
+                <div className="nh-map-big"><CountUp key={active.id} to={info.orders} /></div>
+                <p className="nh-map-sub">order{info.orders === 1 ? "" : "s"} from {info.customers} happy customer{info.customers === 1 ? "" : "s"}</p>
+              </>
+            ) : (
+              <p className="nh-map-sub" style={{ marginTop: 14 }}>No Amrit orders from here yet.</p>
+            )}
+          </>
+        ) : null}
+        <p className="nh-map-hint">Tap or hover a state. Gold states have received Amrit parcels.</p>
+      </div>
+    </div>
+  );
+}
+
 export default function NewHome({
   products = [],
   categoryTiles = [],
@@ -55,6 +137,7 @@ export default function NewHome({
   recipes = [],
   reviews = [],
   avgRating = 0,
+  stateStats = [],
   logo = "",
   onCategory,
   goTo,
@@ -80,6 +163,27 @@ export default function NewHome({
   const heroFallback = imgOf(best[0]);
   const giftProduct = products.find((p) => /gift/i.test(p.category || "") && p.inStock !== false);
   const parallax = Math.min(scrollY, 600) * 0.12;
+
+  const isPreviewHost = typeof window !== "undefined" && window.location.hostname.includes("vercel.app") && /demomap/.test(window.location.search);
+  const demoStats = isPreviewHost ? [{ state: "Madhya Pradesh", orders: 42, customers: 31 }, { state: "Maharashtra", orders: 18, customers: 14 }, { state: "Gujarat", orders: 9, customers: 8 }, { state: "Karnataka", orders: 6, customers: 5 }, { state: "Delhi", orders: 4, customers: 4 }] : null;
+  const mapStats = demoStats || (Array.isArray(stateStats) ? stateStats : []);
+  const statesReached = new Set(mapStats.filter((s) => s.orders > 0).map((s) => normState(s.state))).size;
+  const totalCustomers = mapStats.reduce((a, s) => a + (Number(s.customers) || 0), 0);
+  const hampers = inStock.filter((p) => /gift|hamper|box/i.test(p.category || "")).slice(0, 4);
+  const stats = [
+    statBig(settings.statYears ?? "40+") ? { big: statBig(settings.statYears ?? "40+"), label: settings.statYearsLabel ?? "Years of Sheetalam Mart" } : null,
+    statBig(settings.statParcels ?? "Thousands") ? { big: statBig(settings.statParcels ?? "Thousands"), label: settings.statParcelsLabel ?? "of parcels sent across India" } : null,
+    settings.fssai && (settings.statFssai ?? "FSSAI") ? { big: settings.statFssai ?? "FSSAI", label: "Licensed \u00b7 " + settings.fssai } : null,
+    statesReached >= 3 ? { big: <CountUp to={statesReached} />, label: "States delivered to" } : null,
+    totalCustomers >= 10 ? { big: <CountUp to={totalCustomers} />, label: "Happy customers online" } : null,
+    reviews.length >= 5 ? { big: avgRating.toFixed(1) + "/5", label: `Average rating \u00b7 ${reviews.length} reviews` } : null,
+  ].filter(Boolean);
+  const occasions = [
+    { e: "Union of grace", t: "Roka & Weddings", d: "Sweetness to bless the union of two families." },
+    { e: "Blessings to elders", t: "First Salary", d: "A first-earnings gift for the hands that raised you." },
+    { e: "Executive distinction", t: "The Promotion", d: "A thoughtful way to celebrate a milestone." },
+    { e: "Auspicious abundance", t: "Diwali & Beyond", d: "Festive gifting for every celebration." },
+  ];
 
   const giftTile = categoryTiles.find((p) => /gift|hamper|box/i.test(p.category || ""));
   const waDigits = (settings.whatsapp || "").replace(/[^0-9]/g, "");
@@ -226,20 +330,38 @@ export default function NewHome({
 
       {/* GIFTING */}
       <section className="nh-gift" id="gifting">
-        <div className="nh-wrap nh-gift-center">
-          <R>
-            <span className="nh-eyebrow">Gifting</span>
-            <h2 className="nh-h2 light">Gifts that carry <em>blessings</em></h2>
-            <p className="nh-gift-p">
-              Festivals, weddings, a first salary, a thank-you &mdash; dry fruits are a gift that says you cared. Choose a pack, we&rsquo;ll seal it fresh.
-            </p>
-            <div className="nh-occ">
-              {["Festivals", "Weddings", "First salary", "Thank-you"].map((o) => <span key={o}>{o}</span>)}
+        <div className="nh-wrap">
+          <R className="nh-gift-head">
+            <div>
+              <span className="nh-eyebrow">Gifting &amp; hampers</span>
+              <h2 className="nh-h2 light">Gifts that carry <em>blessings</em></h2>
             </div>
-            <button className="nh-btn nh-btn-gold" onClick={onGift}>
-              {giftLabel} <span aria-hidden>&rarr;</span>
-            </button>
+            <button className="nh-btn nh-btn-gold" onClick={onGift}>{giftLabel} <span aria-hidden>&rarr;</span></button>
           </R>
+          <div className="nh-gcards" style={{ "--n": Math.min((hampers.length || 4), 4), maxWidth: (hampers.length || 4) < 4 ? (hampers.length || 4) * 310 : undefined, margin: "0 auto" }}>
+            {(hampers.length ? hampers : occasions).map((h, i) => {
+              const real = hampers.length > 0;
+              const v = real ? h.variants?.[0] : null;
+              const price = real ? (v?.price ?? h.price) : null;
+              return (
+                <R key={real ? h.id : h.t} delay={i * 90}>
+                  <div className="nh-gcard" onClick={() => (real ? goToProduct(h.id) : onGift())} role="button" tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === "Enter") (real ? goToProduct(h.id) : onGift()); }}>
+                    <div className="nh-gimg">
+                      {real && imgOf(h) ? <img src={imgOf(h)} alt={h.name} loading="lazy" /> : logo ? <img className="nh-gph" src={logo} alt="" /> : null}
+                      <span className="nh-gnum">{String(i + 1).padStart(2, "0")}</span>
+                    </div>
+                    <div className="nh-gbody">
+                      <span className="nh-geye">{real ? (h.category || "Hamper") : h.e}</span>
+                      <h3>{real ? h.name : h.t}</h3>
+                      <p>{real ? (h.description || h.desc || "") : h.d}</p>
+                      {real && price ? <strong className="nh-gprice">From {rupee(price)}</strong> : null}
+                    </div>
+                  </div>
+                </R>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -268,27 +390,69 @@ export default function NewHome({
           <div className="nh-wrap">
             <R className="nh-head">
               <div>
-                <span className="nh-eyebrow dark">Customer love</span>
-                <h2 className="nh-h2">What people <em>say</em></h2>
+                <span className="nh-eyebrow dark">Word of mouth</span>
+                <h2 className="nh-h2">Loved across the <em>country</em></h2>
                 <div style={{ marginTop: 8 }}><Stars value={avgRating} /> <span className="nh-muted">{avgRating.toFixed(1)} from {reviews.length} review{reviews.length === 1 ? "" : "s"}</span></div>
               </div>
               <button className="nh-link" onClick={() => goTo("reviews")}>Write a review &rarr;</button>
             </R>
-            <div className="nh-revs">
-              {reviews.slice(0, 3).map((r, i) => (
-                <R key={r.id} delay={i * 80}>
-                  <figure className="nh-rev">
+          </div>
+          {reviews.length >= 5 ? (
+            <div className="nh-marq">
+              <div className="nh-marq-track" style={{ animationDuration: `${Math.max(30, reviews.length * 7)}s` }}>
+                {[...reviews, ...reviews].map((r, i) => (
+                  <figure className="nh-rev nh-rev-m" key={r.id + "-" + i} aria-hidden={i >= reviews.length ? "true" : undefined}>
                     <Stars value={r.rating} />
                     <blockquote>&ldquo;{r.text}&rdquo;</blockquote>
-                    {r.image && <img src={r.image} alt="" loading="lazy" />}
                     <figcaption>&mdash; {r.name}</figcaption>
                   </figure>
-                </R>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="nh-wrap">
+              <div className="nh-revs">
+                {reviews.slice(0, 3).map((r, i) => (
+                  <R key={r.id} delay={i * 80}>
+                    <figure className="nh-rev">
+                      <Stars value={r.rating} />
+                      <blockquote>&ldquo;{r.text}&rdquo;</blockquote>
+                      {r.image && <img src={r.image} alt="" loading="lazy" />}
+                      <figcaption>&mdash; {r.name}</figcaption>
+                    </figure>
+                  </R>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
+
+      {/* STATS + MAP */}
+      <section className="nh-trust">
+        <div className="nh-wrap">
+          <div className="nh-stats">
+            {stats.map((x, i) => (
+              <R key={i} delay={i * 80} className="nh-stat">
+                <div className="nh-stat-big">{x.big}</div>
+                <i />
+                <div className="nh-stat-l">{x.label}</div>
+              </R>
+            ))}
+          </div>
+          {statesReached >= 3 && (
+            <R style={{ marginTop: 70 }}>
+              <div style={{ textAlign: "center", marginBottom: 28 }}>
+                <span className="nh-eyebrow">Amrit across India</span>
+                <h2 className="nh-h2 light">Parcels that <em>travel</em></h2>
+                {demoStats && <p className="nh-map-hint">Sample data &mdash; preview only</p>}
+              </div>
+              <IndiaMap stats={mapStats} />
+              <p className="nh-credit">Map: SVG Maps (CC BY 4.0). Illustrative; not to scale.</p>
+            </R>
+          )}
+        </div>
+      </section>
 
       {/* INSTAGRAM */}
       {settings.instagram && (
@@ -439,4 +603,51 @@ const css = `
   .nh-rv,.nh-up,.nh-line>span{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
   .nh-cat:hover .nh-cat-arch,.nh-prod:hover{transform:none!important}
 }
+
+/* gifting cards */
+.nh-gift-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:34px}
+.nh-gcards{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:22px}
+.nh-gcard{background:rgba(255,255,255,.04);border:1px solid rgba(227,197,122,.22);border-radius:22px;overflow:hidden;height:100%;cursor:pointer;transition:transform .35s,border-color .35s,box-shadow .35s;display:flex;flex-direction:column}
+.nh-gcard:hover{transform:translateY(-6px);border-color:rgba(227,197,122,.7);box-shadow:0 18px 36px rgba(0,0,0,.35)}
+.nh-gimg{position:relative;aspect-ratio:4/3;background:#0b2a22;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.nh-gimg img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
+.nh-gcard:hover .nh-gimg img{transform:scale(1.06)}
+.nh-gimg img.nh-gph{width:84px;height:84px;border-radius:50%;object-fit:cover;opacity:.9;box-shadow:0 0 0 2px rgba(227,197,122,.5)}
+.nh-gcard:hover .nh-gimg img.nh-gph{transform:none}
+.nh-gnum{position:absolute;top:14px;left:16px;font-family:Lora,serif;font-size:14px;color:var(--gold2);text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.nh-gbody{padding:20px 22px 24px;display:flex;flex-direction:column;gap:8px;flex:1}
+.nh-geye{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.nh-gbody h3{font-size:21px;color:var(--ivory)}
+.nh-gbody p{margin:0;font-size:13.5px;line-height:1.65;color:rgba(247,240,222,.72)}
+.nh-gprice{margin-top:auto;color:var(--gold2);font-weight:500;font-size:14px;padding-top:6px}
+
+/* scrolling reviews */
+.nh-marq{overflow:hidden;margin-top:6px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.nh-marq-track{display:flex;gap:22px;width:max-content;animation:nhMarq linear infinite;padding:6px 0 10px}
+.nh-marq:hover .nh-marq-track{animation-play-state:paused}
+.nh-rev-m{width:320px;flex:none;height:auto}
+@keyframes nhMarq{to{transform:translateX(calc(-50% - 11px))}}
+
+/* stats + map */
+.nh-trust{background:var(--g2);padding:80px 0 70px;color:var(--ivory);border-top:1px solid rgba(227,197,122,.18)}
+.nh-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:34px 20px;text-align:center}
+.nh-stat-big{font-family:Lora,serif;font-size:clamp(34px,5vw,52px);color:var(--gold2);line-height:1.1}
+.nh-stat i{display:block;width:34px;height:1px;background:rgba(227,197,122,.5);margin:14px auto}
+.nh-stat-l{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(247,240,222,.75);line-height:1.6}
+.nh-map-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:center}
+.nh-map-box{max-width:520px;margin:0 auto;width:100%}
+.nh-map-svg{width:100%;height:auto;display:block}
+.nh-st{fill:rgba(247,240,222,.1);stroke:rgba(227,197,122,.35);stroke-width:.7;transition:fill .25s,stroke .25s;outline:none;cursor:pointer}
+.nh-st.on{stroke:rgba(227,197,122,.9)}
+.nh-st.sel,.nh-st:hover{stroke:#fff;stroke-width:1.3}
+.nh-map-info{text-align:left}
+.nh-map-big{font-family:Lora,serif;font-size:72px;line-height:1;color:var(--gold2);margin-top:10px}
+.nh-map-sub{font-size:15px;color:rgba(247,240,222,.8);margin:8px 0 0}
+.nh-map-hint{font-size:12.5px;color:rgba(247,240,222,.55);margin:22px 0 0}
+.nh-map-wait{min-height:300px}
+.nh-credit{text-align:center;font-size:11px;color:rgba(247,240,222,.4);margin:26px 0 0}
+@media(max-width:980px){.nh-gcards{grid-template-columns:repeat(2,1fr)!important;max-width:none!important}}
+@media(max-width:820px){.nh-map-grid{grid-template-columns:1fr}.nh-map-info{text-align:center}}
+@media(max-width:520px){.nh-gcards{grid-template-columns:1fr!important}.nh-rev-m{width:270px}}
+@media(prefers-reduced-motion:reduce){.nh-marq{overflow-x:auto}.nh-marq-track{animation:none!important}.nh-gcard:hover{transform:none}}
 `;
