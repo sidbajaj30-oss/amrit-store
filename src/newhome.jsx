@@ -61,6 +61,13 @@ function CountUp({ to, suffix = "" }) {
   return <span ref={ref}>{v.toLocaleString("en-IN")}{suffix}</span>;
 }
 
+function statBig(v) {
+  const t = String(v || "").trim();
+  if (!t) return null;
+  const m = t.match(/^(\d[\d,]*)(\+?)$/);
+  return m ? <CountUp to={Number(m[1].replace(/,/g, ""))} suffix={m[2]} /> : t;
+}
+
 const STATE_ALIAS = { "ladakh": "jammu and kashmir", "jammu & kashmir": "jammu and kashmir", "dadra and nagar haveli and daman and diu": "dadra and nagar haveli", "daman and diu": "dadra and nagar haveli", "orissa": "odisha", "uttaranchal": "uttarakhand", "pondicherry": "puducherry", "nct of delhi": "delhi" };
 const normState = (n) => { const k = String(n || "").trim().toLowerCase(); return STATE_ALIAS[k] || k; };
 
@@ -164,9 +171,9 @@ export default function NewHome({
   const totalCustomers = mapStats.reduce((a, s) => a + (Number(s.customers) || 0), 0);
   const hampers = inStock.filter((p) => /gift|hamper|box/i.test(p.category || "")).slice(0, 4);
   const stats = [
-    { big: <CountUp to={40} suffix="+" />, label: "Years of Sheetalam Mart" },
-    { big: "Thousands", label: "of parcels sent across India" },
-    settings.fssai ? { big: "FSSAI", label: "Licensed \u00b7 " + settings.fssai } : null,
+    statBig(settings.statYears ?? "40+") ? { big: statBig(settings.statYears ?? "40+"), label: settings.statYearsLabel ?? "Years of Sheetalam Mart" } : null,
+    statBig(settings.statParcels ?? "Thousands") ? { big: statBig(settings.statParcels ?? "Thousands"), label: settings.statParcelsLabel ?? "of parcels sent across India" } : null,
+    settings.fssai && (settings.statFssai ?? "FSSAI") ? { big: settings.statFssai ?? "FSSAI", label: "Licensed \u00b7 " + settings.fssai } : null,
     statesReached >= 3 ? { big: <CountUp to={statesReached} />, label: "States delivered to" } : null,
     totalCustomers >= 10 ? { big: <CountUp to={totalCustomers} />, label: "Happy customers online" } : null,
     reviews.length >= 5 ? { big: avgRating.toFixed(1) + "/5", label: `Average rating \u00b7 ${reviews.length} reviews` } : null,
