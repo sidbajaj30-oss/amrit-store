@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   statParcels: "Thousands",
   statParcelsLabel: "of parcels sent across India",
   statFssai: "FSSAI",
+  mapExtra: [],
   gstin: "",
   instagram: "",
   freeShippingThreshold: 1500,
@@ -3456,6 +3457,24 @@ export default function AmritStore() {
                 <input value={settingsDraft.statParcelsLabel || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statParcelsLabel: e.target.value }))} placeholder="Small text, e.g. of parcels sent across India" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
                 <input value={settingsDraft.statFssai ?? ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, statFssai: e.target.value }))} placeholder="Licence big text, e.g. FSSAI (empty hides it)" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
               </div>
+              <h3 className="font-semibold mt-8 mb-1">Map: past parcels by state</h3>
+              <p className="text-xs mb-3" style={{ opacity: 0.6, lineHeight: 1.6 }}>
+                Website orders are counted on the map automatically. Use this to add parcels sent in the past or offline, state by state. These numbers are added on top of the website orders. Please enter only real numbers.
+              </p>
+              <div className="flex flex-col gap-2 mb-3">
+                {(settingsDraft.mapExtra || []).map((row, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                    <select value={row.state || ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, mapExtra: s.mapExtra.map((r, j) => (j === i ? { ...r, state: e.target.value } : r)) }))} className="col-span-6 border rounded-lg px-2 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }}>
+                      <option value="">Select state</option>
+                      {INDIAN_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                    </select>
+                    <input type="text" inputMode="numeric" value={row.orders ?? ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, mapExtra: s.mapExtra.map((r, j) => (j === i ? { ...r, orders: Number(e.target.value.replace(/\D/g, "")) || 0 } : r)) }))} placeholder="Orders" className="col-span-2 border rounded-lg px-2 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                    <input type="text" inputMode="numeric" value={row.customers ?? ""} onChange={(e) => setSettingsDraft((s) => ({ ...s, mapExtra: s.mapExtra.map((r, j) => (j === i ? { ...r, customers: Number(e.target.value.replace(/\D/g, "")) || 0 } : r)) }))} placeholder="Customers" className="col-span-3 border rounded-lg px-2 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                    <button type="button" onClick={() => setSettingsDraft((s) => ({ ...s, mapExtra: s.mapExtra.filter((_, j) => j !== i) }))} className="col-span-1 text-xs amrit-focus" style={{ opacity: 0.6 }} aria-label="Remove">&#10005;</button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={() => setSettingsDraft((s) => ({ ...s, mapExtra: [...(s.mapExtra || []), { state: "", orders: 0, customers: 0 }] }))} className="text-sm px-4 py-2 rounded-full border amrit-focus mb-6" style={{ borderColor: "rgba(33,29,26,0.25)" }}>+ Add a state</button>
               <input value={settingsDraft.deliveryEstimate} onChange={(e) => setSettingsDraft((s) => ({ ...s, deliveryEstimate: e.target.value }))} placeholder="Delivery time estimate (e.g. 3–5 business days)" className="mt-3 w-full border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
               <textarea value={settingsDraft.deliveryAreasNote} onChange={(e) => setSettingsDraft((s) => ({ ...s, deliveryAreasNote: e.target.value }))} placeholder="Delivery areas note" rows={2} className="mt-3 w-full border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
 
@@ -3584,6 +3603,7 @@ export default function AmritStore() {
             </div>
             <p className="mt-3 text-xs" style={{ opacity: 0.65, lineHeight: 1.6 }}>{settings.address}</p>
             {settings.fssai && <p className="mt-2 text-xs" style={{ opacity: 0.55, fontFamily: "'IBM Plex Mono', monospace" }}>FSSAI {settings.fssai}</p>}
+            <p className="mt-2" style={{ opacity: 0.4, fontSize: 10 }}>Map: SVG Maps, CC BY 4.0</p>
           </div>
 
           <div className="flex flex-col gap-1.5 text-xs" style={{ opacity: 0.75 }}>
