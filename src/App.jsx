@@ -512,6 +512,7 @@ const emptyNutrition = () => ({ calories: "", protein: "", fat: "", carbs: "", f
 const emptyDraft = () => ({ id: null, name: "", category: "", origin: "", desc: "", image: "", images: [], videoUrl: "", nutrition: emptyNutrition(), keyNutrients: "", inStock: true, bestseller: false, variants: [{ label: "", price: "", mrp: "" }] });
 const emptyBannerDraft = () => ({ id: null, image: "", title: "", subtitle: "", ctaText: "", ctaLink: "" });
 const emptyRecipeDraft = () => ({ id: null, image: "", title: "", desc: "" });
+const INDIAN_STATES = ["Andaman and Nicobar Islands","Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chandigarh","Chhattisgarh","Dadra and Nagar Haveli and Daman and Diu","Delhi","Goa","Gujarat","Haryana","Himachal Pradesh","Jammu and Kashmir","Jharkhand","Karnataka","Kerala","Ladakh","Lakshadweep","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Puducherry","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal"];
 const emptyReviewForm = () => ({ name: "", rating: 5, text: "", image: "", productId: null, productName: "" });
 
 // --- Fallback auth/orders/reviews for the in-chat preview only ---
@@ -641,7 +642,7 @@ export default function AmritStore() {
   const [cart, setCart] = useState({});
   const [expanded, setExpanded] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", city: "", pincode: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", city: "", pincode: "", state: "" });
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [orderId, setOrderId] = useState(null);
   const [placing, setPlacing] = useState(false);
@@ -1243,6 +1244,32 @@ export default function AmritStore() {
   const [reviewImageError, setReviewImageError] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [stateStats, setStateStats] = useState([]);
+  const [ownerReview, setOwnerReview] = useState({ name: "", city: "", rating: 5, text: "" });
+  const [ownerReviewMsg, setOwnerReviewMsg] = useState("");
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await window.ordersApi?.stateCounts?.();
+        setStateStats(Array.isArray(list) ? list : []);
+      } catch (e) { setStateStats([]); }
+    })();
+  }, []);
+  const addOwnerReview = async () => {
+    if (!ownerReview.name.trim() || !ownerReview.text.trim()) { setOwnerReviewMsg("Please enter the customer's name and what they said."); return; }
+    try {
+      await window.reviewsApi.insertApproved({
+        name: ownerReview.name.trim() + (ownerReview.city.trim() ? ", " + ownerReview.city.trim() : ""),
+        rating: ownerReview.rating,
+        text: ownerReview.text.trim(),
+      });
+      setOwnerReview({ name: "", city: "", rating: 5, text: "" });
+      setOwnerReviewMsg("Added. It is now live on the homepage and Reviews page.");
+      await loadAdminReviews();
+      const list = await window.reviewsApi.listApproved();
+      setReviews(Array.isArray(list) ? list : []);
+    } catch (e) { setOwnerReviewMsg("Could not add the review. Please try again."); }
+  };
 
   useEffect(() => {
     (async () => {
@@ -1414,7 +1441,7 @@ export default function AmritStore() {
       placedAt: new Date().toISOString(),
       status: "new",
       paymentMethod,
-      customer: { name: form.name, phone: form.phone, address: form.address, city: form.city, pincode: form.pincode },
+      customer: { name: form.name, phone: form.phone, address: form.address, city: form.city, pincode: form.pincode, state: form.state },
       items: cartItems.map((i) => ({ name: i.name, label: i.label, price: i.price, qty: i.qty })),
       subtotal, shipping, discount, couponCode: appliedCoupon?.code || null, total,
       ...extra,
@@ -1703,6 +1730,7 @@ export default function AmritStore() {
     recipes={recipes}
     reviews={approvedReviews}
     avgRating={avgRating}
+    stateStats={stateStats}
     logo={AMRIT_LOGO}
     onCategory={setCategoryFilter}
     goTo={goTo}
@@ -2249,6 +2277,15 @@ export default function AmritStore() {
                   style={{ borderColor: "rgba(33,29,26,0.2)", background: "var(--cream)" }}
                 />
               ))}
+              <select
+                value={form.state}
+                onChange={(e) => setForm((s) => ({ ...s, state: e.target.value }))}
+                className="border rounded-lg px-4 py-2.5 text-sm amrit-focus"
+                style={{ borderColor: "rgba(33,29,26,0.2)", background: "var(--cream)", color: form.state ? "inherit" : "rgba(33,29,26,0.5)" }}
+              >
+                <option value="">Select state</option>
+                {INDIAN_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
             </div>
             <div className="mt-6">
               <p className="text-sm font-medium mb-2">Payment</p>
@@ -2292,7 +2329,7 @@ export default function AmritStore() {
             </div>
             <button
               onClick={placeOrder}
-              disabled={!form.name || !form.phone || !form.address || placing || cartItems.length === 0}
+              disabled={!form.name || !form.phone || !form.address || !form.state || placing || cartItems.length === 0}
               className="mt-6 w-full py-3 rounded-full font-semibold amrit-focus disabled:opacity-40"
               style={{ background: "var(--ink)", color: "var(--ivory)" }}
             >
@@ -3206,6 +3243,25 @@ export default function AmritStore() {
 
           {adminTab === "reviews" && (
             <div className="mt-8">
+              <div className="border rounded-2xl p-5 mb-8 max-w-2xl" style={{ borderColor: "rgba(33,29,26,0.12)", background: "var(--cream)" }}>
+                <h3 className="font-semibold mb-1">Add a customer review</h3>
+                <p className="text-xs mb-4" style={{ opacity: 0.6, lineHeight: 1.6 }}>
+                  For feedback customers gave you in person or on call. Write what they actually said, in their words, and only with their OK. It goes live immediately.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input value={ownerReview.name} onChange={(e) => setOwnerReview((r) => ({ ...r, name: e.target.value }))} placeholder="Customer name (e.g. Priya S.)" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                  <input value={ownerReview.city} onChange={(e) => setOwnerReview((r) => ({ ...r, city: e.target.value }))} placeholder="City (optional)" className="border rounded-lg px-3 py-2 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                </div>
+                <textarea value={ownerReview.text} onChange={(e) => setOwnerReview((r) => ({ ...r, text: e.target.value }))} placeholder="What the customer said" rows={3} className="border rounded-lg px-3 py-2 text-sm amrit-focus w-full mt-3" style={{ borderColor: "rgba(33,29,26,0.2)" }} />
+                <div className="flex items-center gap-3 mt-3 flex-wrap">
+                  <label className="text-xs" style={{ opacity: 0.7 }}>Rating</label>
+                  <select value={ownerReview.rating} onChange={(e) => setOwnerReview((r) => ({ ...r, rating: Number(e.target.value) }))} className="border rounded-lg px-3 py-1.5 text-sm amrit-focus" style={{ borderColor: "rgba(33,29,26,0.2)" }}>
+                    {[5, 4, 3].map((n) => <option key={n} value={n}>{n} stars</option>)}
+                  </select>
+                  <button onClick={addOwnerReview} className="text-sm px-4 py-2 rounded-full font-medium amrit-focus" style={{ background: "var(--ink)", color: "var(--ivory)" }}>Add review</button>
+                </div>
+                {ownerReviewMsg && <p className="text-xs mt-3" style={{ color: "var(--forest)" }}>{ownerReviewMsg}</p>}
+              </div>
               <p className="text-sm mb-6" style={{ opacity: 0.7, lineHeight: 1.6 }}>
                 New reviews land here as <strong>pending</strong> — approve the ones you want shown publicly on the Reviews page and homepage. Reject/delete removes it entirely.
               </p>
