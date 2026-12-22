@@ -114,7 +114,7 @@ function IndiaMap({ stats }) {
             {info && info.orders ? (
               <>
                 <div className="nh-map-big"><CountUp key={active.id} to={info.orders} /></div>
-                <p className="nh-map-sub">order{info.orders === 1 ? "" : "s"} from {info.customers} happy customer{info.customers === 1 ? "" : "s"}</p>
+                <p className="nh-map-sub">{info.orders === 1 ? "Order" : "Orders"} from {info.customers} happy customer{info.customers === 1 ? "" : "s"}</p>
               </>
             ) : (
               <p className="nh-map-sub" style={{ marginTop: 14 }}>No Amrit orders from here yet.</p>
@@ -166,7 +166,8 @@ export default function NewHome({
 
   const isPreviewHost = typeof window !== "undefined" && window.location.hostname.includes("vercel.app") && /demomap/.test(window.location.search);
   const demoStats = isPreviewHost ? [{ state: "Madhya Pradesh", orders: 42, customers: 31 }, { state: "Maharashtra", orders: 18, customers: 14 }, { state: "Gujarat", orders: 9, customers: 8 }, { state: "Karnataka", orders: 6, customers: 5 }, { state: "Delhi", orders: 4, customers: 4 }] : null;
-  const mapStats = demoStats || (Array.isArray(stateStats) ? stateStats : []);
+  const extra = Array.isArray(settings.mapExtra) ? settings.mapExtra.filter((x) => x && x.state) : [];
+  const mapStats = demoStats || [...(Array.isArray(stateStats) ? stateStats : []), ...extra];
   const statesReached = new Set(mapStats.filter((s) => s.orders > 0).map((s) => normState(s.state))).size;
   const totalCustomers = mapStats.reduce((a, s) => a + (Number(s.customers) || 0), 0);
   const hampers = inStock.filter((p) => /gift|hamper|box/i.test(p.category || "")).slice(0, 4);
@@ -448,7 +449,6 @@ export default function NewHome({
                 {demoStats && <p className="nh-map-hint">Sample data &mdash; preview only</p>}
               </div>
               <IndiaMap stats={mapStats} />
-              <p className="nh-credit">Map: SVG Maps (CC BY 4.0). Illustrative; not to scale.</p>
             </R>
           )}
         </div>
