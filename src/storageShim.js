@@ -52,6 +52,10 @@ async function fetchProfile(userId) {
 }
 
 window.auth = {
+  async getAccessToken() {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || null;
+  },
   async getSession() {
     const { data } = await supabase.auth.getSession();
     const user = data?.session?.user;

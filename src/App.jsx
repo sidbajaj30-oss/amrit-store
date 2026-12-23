@@ -627,10 +627,23 @@ if (typeof window !== "undefined" && !window.auth) {
   };
 }
 
+// ---- Real web addresses for each page (so product links can be shared and indexed) ----
+const PATH_TO_PAGE = { "/": "home", "/shop": "catalog", "/cart": "cart", "/checkout": "checkout", "/about": "about", "/reviews": "reviews", "/track": "track", "/terms": "terms", "/privacy": "privacy", "/refunds": "refunds" };
+const PAGE_TO_PATH = { home: "/", catalog: "/shop", cart: "/cart", checkout: "/checkout", about: "/about", reviews: "/reviews", track: "/track", terms: "/terms", privacy: "/privacy", refunds: "/refunds", confirmation: "/thank-you" };
+const productSlug = (p) => String(p?.name || p?.id || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || String(p?.id || "");
+function parseLocation() {
+  if (typeof window === "undefined") return { page: "home", productId: null };
+  if (window.location.hash === "#manage") return { page: "admin", productId: null };
+  const path = (window.location.pathname.replace(/\/+$/, "") || "/");
+  const m = path.match(/^\/product\/(.+)$/);
+  if (m) { try { return { page: "product", productId: decodeURIComponent(m[1]) }; } catch (e) { return { page: "home", productId: null }; } }
+  return { page: PATH_TO_PAGE[path] || "home", productId: null };
+}
+
 export default function AmritStore() {
-  const [page, setPage] = useState(() => (typeof window !== "undefined" && window.location.hash === "#manage" ? "admin" : "home"));
+  const [page, setPage] = useState(() => parseLocation().page);
   const [categoryFilter, setCategoryFilter] = useState(null);
-  const [selectedProductId, setSelectedProductId] = useState(null);
+  const [selectedProductId, setSelectedProductId] = useState(() => parseLocation().productId);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   useEffect(() => { setActiveImageIdx(0); }, [selectedProductId]);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -642,10 +655,20 @@ export default function AmritStore() {
   const [searchQuery, setSearchQuery] = useState("");
   const [products, setProducts] = useState(SEED_PRODUCTS);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogFromDb, setCatalogFromDb] = useState(false);
   const [saveNote, setSaveNote] = useState("");
   const [variantChoice, setVariantChoice] = useState({});
   const [pickQty, setPickQty] = useState({});
-  const [cart, setCart] = useState({});
+  const [cart, setCart] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem("amrit_cart_v1");
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) { return {}; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("amrit_cart_v1", JSON.stringify(cart)); } catch (e) { /* storage blocked: cart just won't persist */ }
+  }, [cart]);
   const [expanded, setExpanded] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", city: "", pincode: "", state: "" });
@@ -782,6 +805,7 @@ export default function AmritStore() {
         const loaded = res ? JSON.parse(res.value) : null;
         if (Array.isArray(loaded)) {
           setProducts(loaded);
+          setCatalogFromDb(true);
         } else {
           setProducts(SEED_PRODUCTS);
         }
@@ -828,10 +852,22 @@ export default function AmritStore() {
     if (sessionChecked) loadOrders();
   }, [sessionChecked, currentUser]);
 
-  const confirmOrder = async (id) => {
-    await window.ordersApi.update(id, { status: "confirmed" });
-    setOrders((list) => list.map((o) => (o.id === id ? { ...o, status: "confirmed" } : o)));
+  const setOrderStatus = async (id, status) => {
+    await window.ordersApi.update(id, { status });
+    setOrders((list) => list.map((o) => (o.id === id ? { ...o, status } : o)));
+    // WhatsApp update to the customer (does nothing until WhatsApp is set up on the server)
+    try {
+      const token = await window.auth?.getAccessToken?.();
+      if (token) {
+        await fetch("/api/notify-order-update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: id, status, requesterToken: token }),
+        });
+      }
+    } catch (e) { /* the status change itself already succeeded */ }
   };
+  const confirmOrder = (id) => setOrderStatus(id, "confirmed");
   const deleteOrder = async (id) => {
     await window.ordersApi.remove(id);
     setOrders((list) => list.filter((o) => o.id !== id));
@@ -1426,35 +1462,77 @@ export default function AmritStore() {
       [key]: { key, id: product.id, name: product.name, category: product.category, origin: product.origin, label: v.label, price: v.price, mrp: v.mrp || null, qty: (c[key]?.qty || 0) + addQty },
     }));
   };
+  // Re-check a restored cart against the live catalog (prices, stock, removed items).
+  useEffect(() => {
+    // Only re-check once the REAL catalog has loaded (not the placeholder shown while loading).
+    if (!catalogFromDb || !products || products.length === 0) return;
+    setCart((c) => {
+      let changed = false;
+      const next = {};
+      Object.values(c).forEach((it) => {
+        const p = products.find((x) => x.id === it.id);
+        const idx = Number(String(it.key || "").split("::")[1]);
+        const v = p && p.variants ? p.variants[idx] : null;
+        if (!p || p.inStock === false || !v) { changed = true; return; }
+        if (v.price !== it.price || v.label !== it.label || p.name !== it.name) changed = true;
+        next[it.key] = { ...it, name: p.name, label: v.label, price: v.price, mrp: v.mrp || null };
+      });
+      return changed ? next : c;
+    });
+  }, [products, catalogFromDb]);
   const setQty = (key, qty) => setCart((c) => (c[key] ? { ...c, [key]: { ...c[key], qty: Math.max(0, qty) } } : c));
-  const goTo = (p) => {
+  const goTo = (p, productId) => {
     setPage(p);
     setNavOpen(false);
     window.scrollTo?.(0, 0);
     if (typeof window !== "undefined") {
-      if (p === "admin") window.location.hash = "manage";
-      else if (window.location.hash === "#manage") history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (p === "admin") { window.location.hash = "manage"; return; }
+      const prodForUrl = p === "product" ? products.find((x) => x.id === (productId || selectedProductId)) : null;
+      const path = p === "product" && (productId || selectedProductId) ? "/product/" + encodeURIComponent(prodForUrl ? productSlug(prodForUrl) : (productId || selectedProductId)) : PAGE_TO_PATH[p] || "/";
+      if (window.location.pathname !== path || window.location.hash) {
+        try { history.pushState(null, "", path); } catch (e) { /* ignore */ }
+      }
     }
   };
-  const goToProduct = (id) => { setSelectedProductId(id); goTo("product"); };
+  // Browser back/forward buttons
+  useEffect(() => {
+    const onPop = () => { const loc = parseLocation(); setPage(loc.page); setSelectedProductId(loc.productId); window.scrollTo?.(0, 0); };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", onPop); };
+  }, []);
+  const goToProduct = (id) => { setSelectedProductId(id); goTo("product", id); };
+  // A link may carry the tidy name (royal-cashews-grade-240) or an old internal id: find the real product and tidy the address.
+  useEffect(() => {
+    if (page !== "product" || catalogLoading || !selectedProductId) return;
+    let prod = products.find((x) => x.id === selectedProductId);
+    if (!prod) {
+      prod = products.find((x) => productSlug(x) === selectedProductId);
+      if (prod) setSelectedProductId(prod.id);
+    }
+    if (prod) {
+      const want = "/product/" + encodeURIComponent(productSlug(prod));
+      if (window.location.pathname !== want) { try { history.replaceState(null, "", want); } catch (e) { /* ignore */ } }
+    }
+  }, [page, catalogLoading, products, selectedProductId]);
+  useEffect(() => {
+    const names = { catalog: "Shop", cart: "Your cart", checkout: "Checkout", about: "About us", reviews: "Reviews", track: "Track your order", terms: "Terms", privacy: "Privacy", refunds: "Shipping & Refunds", confirmation: "Order placed" };
+    const prod = page === "product" ? products.find((x) => x.id === selectedProductId) : null;
+    const label = prod ? prod.name : names[page];
+    document.title = label ? `${label} | Amrit by Sheetalam` : "Amrit by Sheetalam \u2014 Premium Dry Fruits & Berries";
+  }, [page, selectedProductId, products]);
+  // Order link from WhatsApp: /track?code=AMR-123456 pre-fills the order code
+  useEffect(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get("code");
+      if (code && page === "track") setTrackCode(code);
+    } catch (e) { /* ignore */ }
+  }, [page]);
 
   const [paymentError, setPaymentError] = useState("");
 
-  const finalizeOrder = async (extra = {}) => {
-    const orderCode = "AMR-" + Math.floor(100000 + Math.random() * 900000);
-    const order = {
-      orderCode,
-      placedAt: new Date().toISOString(),
-      status: "new",
-      paymentMethod,
-      customer: { name: form.name, phone: form.phone, address: form.address, city: form.city, pincode: form.pincode, state: form.state },
-      items: cartItems.map((i) => ({ name: i.name, label: i.label, price: i.price, qty: i.qty })),
-      subtotal, shipping, discount, couponCode: appliedCoupon?.code || null, total,
-      ...extra,
-    };
-    try {
-      await window.ordersApi.insert(order);
-    } catch (e) { /* order still confirms to the customer; check Orders tab if this ever fails */ }
+  // The order is created on the server (/api/place-order): it looks up real prices and works out the total.
+  const completeOrder = (orderCode) => {
     setOrderId(orderCode);
     setPlacing(false);
     setCart({});
@@ -1473,32 +1551,45 @@ export default function AmritStore() {
       document.body.appendChild(script);
     });
 
-  const payWithRazorpay = async () => {
+  const phoneDigits = (form.phone || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+  const checkoutIssue = !form.name.trim() ? "Enter your full name."
+    : !/^[6-9]\d{9}$/.test(phoneDigits) ? "Enter a valid 10-digit mobile number."
+    : !form.address.trim() ? "Enter your delivery address."
+    : !form.city.trim() ? "Enter your city."
+    : !/^[1-9]\d{5}$/.test((form.pincode || "").trim()) ? "Enter a valid 6-digit pincode."
+    : !form.state ? "Select your state." : "";
+
+  const placeOrder = async () => {
+    if (checkoutIssue) { setPaymentError(checkoutIssue); return; }
     setPaymentError("");
     setPlacing(true);
-    const scriptOk = await loadRazorpayScript();
-    if (!scriptOk) {
-      setPaymentError("Could not load the payment gateway. Check your connection and try again.");
-      setPlacing(false);
-      return;
-    }
     try {
-      const res = await fetch("/api/create-razorpay-order", {
+      const res = await fetch("/api/place-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: total }),
+        body: JSON.stringify({
+          items: cartItems.map((i) => ({ id: i.id, variantIdx: Number(String(i.key).split("::")[1]), qty: i.qty })),
+          customer: { name: form.name.trim(), phone: phoneDigits, address: form.address.trim(), city: form.city.trim(), pincode: form.pincode.trim(), state: form.state },
+          paymentMethod,
+          couponCode: appliedCoupon?.code || null,
+          website: "",
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not start payment.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not place the order. Please try again.");
+      if (paymentMethod === "cod") { completeOrder(data.orderCode); return; }
 
+      const scriptOk = await loadRazorpayScript();
+      if (!scriptOk) throw new Error("Could not load the payment gateway. Check your connection and try again.");
+      const rz = data.razorpay;
       const rzp = new window.Razorpay({
-        key: data.keyId,
-        amount: data.amount,
-        currency: data.currency,
-        order_id: data.orderId,
+        key: rz.keyId,
+        amount: rz.amount,
+        currency: rz.currency,
+        order_id: rz.orderId,
         name: "Amrit",
-        description: "Order payment",
-        prefill: { name: form.name, contact: form.phone },
+        description: "Order " + data.orderCode,
+        prefill: { name: form.name, contact: phoneDigits },
         theme: { color: "#A9772F" },
         handler: async function (response) {
           try {
@@ -1509,21 +1600,17 @@ export default function AmritStore() {
             });
             const verifyData = await verifyRes.json();
             if (verifyData.verified) {
-              await finalizeOrder({ razorpayPaymentId: response.razorpay_payment_id, razorpayOrderId: response.razorpay_order_id });
+              completeOrder(verifyData.orderCode || data.orderCode);
             } else {
-              setPaymentError(`Payment could not be verified. If money was deducted, please contact us with payment ID ${response.razorpay_payment_id}.`);
+              setPaymentError(`Payment could not be verified. If money was deducted, please contact us with order ${data.orderCode} and payment ID ${response.razorpay_payment_id}.`);
               setPlacing(false);
             }
           } catch (e) {
-            setPaymentError(`Something went wrong confirming your payment. If money was deducted, please contact us with payment ID ${response.razorpay_payment_id}.`);
+            setPaymentError(`We are still confirming your payment. If money was deducted, your order ${data.orderCode} will be confirmed shortly. Contact us with payment ID ${response.razorpay_payment_id} if you don't hear from us.`);
             setPlacing(false);
           }
         },
-        modal: {
-          ondismiss: function () {
-            setPlacing(false);
-          },
-        },
+        modal: { ondismiss: function () { setPlacing(false); } },
       });
       rzp.on("payment.failed", function (response) {
         setPaymentError("Payment failed: " + (response?.error?.description || "please try again."));
@@ -1531,17 +1618,8 @@ export default function AmritStore() {
       });
       rzp.open();
     } catch (err) {
-      setPaymentError(err.message || "Could not start payment.");
+      setPaymentError(err.message || "Could not place the order.");
       setPlacing(false);
-    }
-  };
-
-  const placeOrder = () => {
-    if (paymentMethod === "cod") {
-      setPlacing(true);
-      setTimeout(() => finalizeOrder(), 900);
-    } else {
-      payWithRazorpay();
     }
   };
 
@@ -1553,7 +1631,7 @@ export default function AmritStore() {
     }
     setTrackLoading(true);
     try {
-      const results = await window.ordersApi.trackByPhone(trackPhone.trim(), trackCode.trim());
+      const results = await window.ordersApi.trackByPhone(trackPhone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""), trackCode.trim());
       setTrackResults(results || []);
     } catch (e) {
       setTrackError("Couldn't look that up right now — try again in a moment.");
@@ -2045,7 +2123,10 @@ export default function AmritStore() {
       )}
 
       {page === "product" && (() => {
-        const p = products.find((pr) => pr.id === selectedProductId);
+        const p = products.find((pr) => pr.id === selectedProductId || productSlug(pr) === selectedProductId);
+        if (!p && catalogLoading) {
+          return <section className="max-w-2xl mx-auto px-5 py-20 text-center"><p style={{ opacity: 0.6 }}>Loading…</p></section>;
+        }
         if (!p) {
           return (
             <section className="max-w-2xl mx-auto px-5 py-20 text-center">
@@ -2335,7 +2416,7 @@ export default function AmritStore() {
             </div>
             <button
               onClick={placeOrder}
-              disabled={!form.name || !form.phone || !form.address || !form.state || placing || cartItems.length === 0}
+              disabled={placing || cartItems.length === 0}
               className="mt-6 w-full py-3 rounded-full font-semibold amrit-focus disabled:opacity-40"
               style={{ background: "var(--ink)", color: "var(--ivory)" }}
             >
@@ -2401,7 +2482,7 @@ export default function AmritStore() {
         <section className="max-w-lg mx-auto px-5 py-24 text-center">
           <div className="flex justify-center"><LogoMark size={64} /></div>
           <h2 className="mt-6" style={{ fontFamily: "Fraunces, serif", fontSize: 30 }}>Order placed</h2>
-          <p className="mt-2" style={{ opacity: 0.75 }}>Order <span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{orderId}</span> is confirmed. We'll send delivery updates by SMS.</p>
+          <p className="mt-2" style={{ opacity: 0.75 }}>Order <span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{orderId}</span> is placed. Keep this code handy, you can track your order any time with your phone number.</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
             <button onClick={() => goTo("home")} className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold amrit-focus" style={{ background: "var(--gold)", color: "var(--ink)" }}>
               Continue shopping <ArrowRight size={16} />
@@ -2470,7 +2551,7 @@ export default function AmritStore() {
                           className="text-[10px] text-white px-2 py-0.5 rounded-full h-fit"
                           style={{ background: o.status === "confirmed" ? "var(--forest)" : o.status === "new" ? "var(--maroon)" : "rgba(33,29,26,0.4)" }}
                         >
-                          {o.status === "confirmed" ? "CONFIRMED" : o.status === "new" ? "RECEIVED" : o.status.toUpperCase()}
+                          {({ confirmed: "CONFIRMED", new: "RECEIVED", shipped: "SHIPPED", delivered: "DELIVERED", pending_payment: "AWAITING PAYMENT" })[o.status] || String(o.status).toUpperCase()}
                         </span>
                       </div>
                       <div className="mt-3 border-t pt-3" style={{ borderColor: "rgba(33,29,26,0.1)" }}>
@@ -2978,6 +3059,15 @@ export default function AmritStore() {
                             {o.status === "confirmed" && (
                               <span className="text-[10px] text-white px-2 py-0.5 rounded-full" style={{ background: "var(--forest)" }}>CONFIRMED</span>
                             )}
+                            {o.status === "shipped" && (
+                              <span className="text-[10px] text-white px-2 py-0.5 rounded-full" style={{ background: "#2d5f8a" }}>SHIPPED</span>
+                            )}
+                            {o.status === "delivered" && (
+                              <span className="text-[10px] text-white px-2 py-0.5 rounded-full" style={{ background: "#4a4a4a" }}>DELIVERED</span>
+                            )}
+                            {o.status === "pending_payment" && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: "rgba(33,29,26,0.12)" }}>AWAITING PAYMENT</span>
+                            )}
                           </div>
                           <p className="text-xs mt-1" style={{ opacity: 0.6 }}>
                             {new Date(o.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
@@ -3016,6 +3106,16 @@ export default function AmritStore() {
                         >
                           Send WhatsApp confirmation
                         </a>
+                        {o.status === "confirmed" && (
+                          <button onClick={() => setOrderStatus(o.id, "shipped")} className="text-xs px-3 py-1.5 rounded-full font-medium amrit-focus" style={{ background: "var(--ink)", color: "var(--ivory)" }}>
+                            Mark shipped
+                          </button>
+                        )}
+                        {o.status === "shipped" && (
+                          <button onClick={() => setOrderStatus(o.id, "delivered")} className="text-xs px-3 py-1.5 rounded-full font-medium amrit-focus" style={{ background: "var(--ink)", color: "var(--ivory)" }}>
+                            Mark delivered
+                          </button>
+                        )}
                         {o.status === "new" && (
                           <button onClick={() => confirmOrder(o.id)} className="text-xs px-3 py-1.5 rounded-full font-medium amrit-focus" style={{ background: "var(--ink)", color: "var(--ivory)" }}>
                             Confirm order
