@@ -630,6 +630,7 @@ if (typeof window !== "undefined" && !window.auth) {
 // ---- Real web addresses for each page (so product links can be shared and indexed) ----
 const PATH_TO_PAGE = { "/": "home", "/shop": "catalog", "/cart": "cart", "/checkout": "checkout", "/about": "about", "/reviews": "reviews", "/track": "track", "/terms": "terms", "/privacy": "privacy", "/refunds": "refunds" };
 const PAGE_TO_PATH = { home: "/", catalog: "/shop", cart: "/cart", checkout: "/checkout", about: "/about", reviews: "/reviews", track: "/track", terms: "/terms", privacy: "/privacy", refunds: "/refunds", confirmation: "/thank-you" };
+const productSlug = (p) => String(p?.name || p?.id || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || String(p?.id || "");
 function parseLocation() {
   if (typeof window === "undefined") return { page: "home", productId: null };
   if (window.location.hash === "#manage") return { page: "admin", productId: null };
@@ -654,6 +655,7 @@ export default function AmritStore() {
   const [searchQuery, setSearchQuery] = useState("");
   const [products, setProducts] = useState(SEED_PRODUCTS);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogFromDb, setCatalogFromDb] = useState(false);
   const [saveNote, setSaveNote] = useState("");
   const [variantChoice, setVariantChoice] = useState({});
   const [pickQty, setPickQty] = useState({});
@@ -803,6 +805,7 @@ export default function AmritStore() {
         const loaded = res ? JSON.parse(res.value) : null;
         if (Array.isArray(loaded)) {
           setProducts(loaded);
+          setCatalogFromDb(true);
         } else {
           setProducts(SEED_PRODUCTS);
         }
@@ -1461,7 +1464,8 @@ export default function AmritStore() {
   };
   // Re-check a restored cart against the live catalog (prices, stock, removed items).
   useEffect(() => {
-    if (!products || products.length === 0) return;
+    // Only re-check once the REAL catalog has loaded (not the placeholder shown while loading).
+    if (!catalogFromDb || !products || products.length === 0) return;
     setCart((c) => {
       let changed = false;
       const next = {};
@@ -1475,7 +1479,7 @@ export default function AmritStore() {
       });
       return changed ? next : c;
     });
-  }, [products]);
+  }, [products, catalogFromDb]);
   const setQty = (key, qty) => setCart((c) => (c[key] ? { ...c, [key]: { ...c[key], qty: Math.max(0, qty) } } : c));
   const goTo = (p, productId) => {
     setPage(p);
@@ -1483,7 +1487,8 @@ export default function AmritStore() {
     window.scrollTo?.(0, 0);
     if (typeof window !== "undefined") {
       if (p === "admin") { window.location.hash = "manage"; return; }
-      const path = p === "product" && (productId || selectedProductId) ? "/product/" + encodeURIComponent(productId || selectedProductId) : PAGE_TO_PATH[p] || "/";
+      const prodForUrl = p === "product" ? products.find((x) => x.id === (productId || selectedProductId)) : null;
+      const path = p === "product" && (productId || selectedProductId) ? "/product/" + encodeURIComponent(prodForUrl ? productSlug(prodForUrl) : (productId || selectedProductId)) : PAGE_TO_PATH[p] || "/";
       if (window.location.pathname !== path || window.location.hash) {
         try { history.pushState(null, "", path); } catch (e) { /* ignore */ }
       }
@@ -1497,6 +1502,19 @@ export default function AmritStore() {
     return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", onPop); };
   }, []);
   const goToProduct = (id) => { setSelectedProductId(id); goTo("product", id); };
+  // A link may carry the tidy name (royal-cashews-grade-240) or an old internal id: find the real product and tidy the address.
+  useEffect(() => {
+    if (page !== "product" || catalogLoading || !selectedProductId) return;
+    let prod = products.find((x) => x.id === selectedProductId);
+    if (!prod) {
+      prod = products.find((x) => productSlug(x) === selectedProductId);
+      if (prod) setSelectedProductId(prod.id);
+    }
+    if (prod) {
+      const want = "/product/" + encodeURIComponent(productSlug(prod));
+      if (window.location.pathname !== want) { try { history.replaceState(null, "", want); } catch (e) { /* ignore */ } }
+    }
+  }, [page, catalogLoading, products, selectedProductId]);
   useEffect(() => {
     const names = { catalog: "Shop", cart: "Your cart", checkout: "Checkout", about: "About us", reviews: "Reviews", track: "Track your order", terms: "Terms", privacy: "Privacy", refunds: "Shipping & Refunds", confirmation: "Order placed" };
     const prod = page === "product" ? products.find((x) => x.id === selectedProductId) : null;
@@ -2105,7 +2123,7 @@ export default function AmritStore() {
       )}
 
       {page === "product" && (() => {
-        const p = products.find((pr) => pr.id === selectedProductId);
+        const p = products.find((pr) => pr.id === selectedProductId || productSlug(pr) === selectedProductId);
         if (!p && catalogLoading) {
           return <section className="max-w-2xl mx-auto px-5 py-20 text-center"><p style={{ opacity: 0.6 }}>Loading…</p></section>;
         }
