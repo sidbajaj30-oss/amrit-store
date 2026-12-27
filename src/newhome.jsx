@@ -595,7 +595,9 @@ const css = `
   .nh-hero{padding:40px 0 80px}
   .nh-hero-grid{grid-template-columns:1fr;text-align:left}
   .nh-hero-art{height:380px;order:-1;margin-bottom:8px}
-  .nh-strip-grid{grid-template-columns:1fr 1fr;row-gap:12px}
+  .nh-strip-grid{grid-template-columns:1fr 1fr;gap:10px;padding-top:18px;padding-bottom:20px}
+  .nh-strip-item{justify-content:center;gap:8px;font-size:12.5px;letter-spacing:.02em;white-space:nowrap;border:1px solid rgba(227,197,122,.28);border-radius:999px;padding:11px 8px;background:rgba(255,255,255,.04)}
+  .nh-strip-item i{width:5px;height:5px;flex:none}
   .nh-gift-grid{grid-template-columns:1fr}
   .nh-sec{padding:60px 0}
 }

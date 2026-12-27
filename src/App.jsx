@@ -383,6 +383,7 @@ function Reveal({ children, delay = 0, className = "" }) {
 
 function BannerCarousel({ banners }) {
   const [idx, setIdx] = useState(0);
+  const swipeX = useRef(null);
   useEffect(() => {
     if (banners.length < 2) return;
     const t = setInterval(() => setIdx((i) => (i + 1) % banners.length), 5000);
@@ -393,10 +394,10 @@ function BannerCarousel({ banners }) {
   if (!b) return null;
 
   const content = (
-    <div className="relative rounded-2xl overflow-hidden" style={{ aspectRatio: "21/8", minHeight: 160 }}>
-      <img src={b.image} alt={b.title || "Banner"} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+    <div className="relative rounded-2xl overflow-hidden w-full sm:aspect-[21/8]" style={{ maxWidth: "100%" }}>
+      <img src={b.image} alt={b.title || "Banner"} className="block w-full h-auto sm:h-full sm:object-cover" />
       {(b.title || b.subtitle) && (
-        <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-8" style={{ background: "linear-gradient(0deg, rgba(43,27,18,0.75) 0%, rgba(43,27,18,0.1) 55%, rgba(43,27,18,0) 100%)" }}>
+        <div className="absolute inset-0 flex flex-col justify-end p-3 sm:p-8" style={{ background: "linear-gradient(0deg, rgba(43,27,18,0.75) 0%, rgba(43,27,18,0.1) 55%, rgba(43,27,18,0) 100%)" }}>
           {b.title && <h3 style={{ fontFamily: "Fraunces, serif", fontSize: "clamp(20px,3vw,30px)", color: "var(--ivory)", fontWeight: 600 }}>{b.title}</h3>}
           {b.subtitle && <p className="mt-1 text-sm" style={{ color: "var(--ivory)", opacity: 0.9, maxWidth: 480 }}>{b.subtitle}</p>}
           {b.ctaText && <span className="mt-3 inline-flex w-fit items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full" style={{ background: "var(--gold)", color: "var(--ink)" }}>{b.ctaText}</span>}
@@ -406,7 +407,16 @@ function BannerCarousel({ banners }) {
   );
 
   return (
-    <section className="max-w-6xl mx-auto px-5 pt-10">
+    <section
+      className="max-w-6xl mx-auto px-5 pt-6 sm:pt-10 w-full"
+      onTouchStart={(e) => { swipeX.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => {
+        if (banners.length < 2 || swipeX.current == null) return;
+        const dx = e.changedTouches[0].clientX - swipeX.current;
+        swipeX.current = null;
+        if (Math.abs(dx) > 40) setIdx((i) => (dx < 0 ? (i + 1) % banners.length : (i - 1 + banners.length) % banners.length));
+      }}
+    >
       {b.ctaLink ? (
         <a href={b.ctaLink} target="_blank" rel="noopener noreferrer" className="block amrit-focus">{content}</a>
       ) : (
