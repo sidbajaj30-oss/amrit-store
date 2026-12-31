@@ -127,6 +127,133 @@ function IndiaMap({ stats }) {
   );
 }
 
+
+export const DEFAULT_GUIDE_GOALS = [
+  { id: "hair", label: "Hair & skin glow", foods: "almond, walnut, cashew, pumpkin",
+    blurb: "Almonds and walnuts are good sources of vitamin E and healthy fats, and cashews add zinc: nutrients your skin and hair need as part of a balanced diet.",
+    portion: "A small handful (25\u201330 g) a day, mixed.",
+    tip: "Soak 4\u20135 almonds overnight and have them with breakfast. Drink plenty of water too." },
+  { id: "bones", label: "Bones & joints", foods: "fig, almond, walnut, date",
+    blurb: "Figs and almonds provide calcium and magnesium, and walnuts give plant omega-3 fats. Bones and muscles need these as part of a balanced diet.",
+    portion: "2 figs or dates plus a small handful (about 20 g) of almonds and walnuts a day.",
+    tip: "Pair with milk or curd. Regular movement and some morning sunshine help too." },
+  { id: "eyes", label: "Eye care", foods: "apricot, pistachio, almond, raisin",
+    blurb: "Dried apricots are rich in vitamin A, and pistachios and almonds provide vitamin E and lutein-type antioxidants: nutrients that support normal vision as part of a balanced diet.",
+    portion: "2\u20133 dried apricots and a small handful (about 20 g) of pistachios or almonds a day.",
+    tip: "Choose unsalted nuts. Regular eye check-ups and less screen time matter more than any single food." },
+  { id: "energy", label: "Energy & stamina", foods: "date, raisin, cashew, almond",
+    blurb: "Dates and raisins give natural quick energy, while cashews and almonds add protein and healthy fats that keep you full for longer.",
+    portion: "2\u20133 dates and a small handful (about 25 g) of nuts, in the mid-morning or before a workout.",
+    tip: "Dates and raisins have natural sugar, so enjoy them in moderation." },
+  { id: "heart", label: "Heart-friendly snacking", foods: "walnut, almond, pistachio",
+    blurb: "Walnuts, almonds and pistachios are unsalted sources of healthy unsaturated fats and fibre, a smart swap for fried snacks in a balanced diet.",
+    portion: "A small handful (about 30 g) a day, instead of fried snacks.",
+    tip: "Choose plain, unsalted nuts." },
+  { id: "kids", label: "Kids' growth & focus", foods: "almond, walnut, raisin, fig",
+    blurb: "Almonds, walnuts, raisins and figs are tasty, nutrient-dense foods that add protein, healthy fats, iron and fibre to a child's diet.",
+    portion: "A small portion (10\u201315 g) a day. For children under 5, crush or powder nuts and never give them whole.",
+    tip: "Mix into milk, porridge or a homemade ladoo." },
+];
+
+function NutritionGuide({ products, settings, goToProduct, addToCart, waDigits }) {
+  const custom = Array.isArray(settings.guideGoals) ? settings.guideGoals.filter((g) => g && g.label) : [];
+  const goals = custom.length ? custom : DEFAULT_GUIDE_GOALS;
+  const [sel, setSel] = useState([]);
+  const [caution, setCaution] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const toggle = (id) => {
+    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-3)));
+    setAdded(false);
+    setBusy(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setBusy(false), 700);
+  };
+
+  const chosen = goals.filter((g) => sel.includes(g.id));
+  const inStock = products.filter((p) => p.inStock !== false && Array.isArray(p.variants) && p.variants.length > 0);
+  const blend = [];
+  chosen.forEach((g) => {
+    String(g.foods || "").split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).forEach((kw) => {
+      const hit = inStock.find((p) => !blend.includes(p) && (String(p.name).toLowerCase().includes(kw) || String(p.category || "").toLowerCase().includes(kw)));
+      if (hit) blend.push(hit);
+    });
+  });
+  const shown = blend.slice(0, 5);
+  const total = shown.reduce((a, p) => a + (Number(p.variants[0].price) || 0), 0);
+  const waLink = waDigits ? `https://wa.me/${waDigits.length === 10 ? "91" + waDigits : waDigits}?text=${encodeURIComponent("Hi, I need help choosing dry fruits for my family.")}` : "";
+
+  return (
+    <section className="nh-sec nh-sec-tint nh-guide" id="guide">
+      <div className="nh-wrap">
+        <R className="nh-guide-head">
+          <span className="nh-eyebrow dark">Amrit Nutrition Guide</span>
+          <h2 className="nh-h2">What are you eating <em>for?</em></h2>
+          <p className="nh-guide-sub">Pick a goal (up to 3) and get an instant blend, how much to eat and how to enjoy it.</p>
+        </R>
+
+        <div className="nh-chips" role="group" aria-label="Choose your goals">
+          {goals.map((g) => (
+            <button key={g.id} type="button" aria-pressed={sel.includes(g.id)} className={`nh-chip ${sel.includes(g.id) ? "on" : ""}`} onClick={() => toggle(g.id)}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="nh-caution-row">
+          <input type="checkbox" checked={caution} onChange={(e) => setCaution(e.target.checked)} />
+          <span>I have a nut allergy, a medical condition, take regular medicines, or I'm pregnant</span>
+        </label>
+
+        {caution ? (
+          <div className="nh-gres nh-fade">
+            <h3>Please check with your doctor or dietitian first</h3>
+            <p>Dry fruits are healthy for most people, but the right foods and amounts depend on your health. Once you have their go-ahead, we're happy to help you choose.</p>
+            {waLink && <a className="nh-btn nh-btn-gold" href={waLink} target="_blank" rel="noopener noreferrer">Chat with us on WhatsApp</a>}
+          </div>
+        ) : chosen.length === 0 ? (
+          <p className="nh-guide-hint">Tap a goal above to see your blend.</p>
+        ) : busy ? (
+          <div className="nh-gres nh-typing" aria-live="polite"><span /><span /><span /><em>Preparing your blend&hellip;</em></div>
+        ) : (
+          <div className="nh-gres nh-fade" aria-live="polite">
+            <h3>Your blend{chosen.length > 1 ? ` for ${chosen.map((g) => g.label.toLowerCase()).join(" + ")}` : `: ${chosen[0].label}`}</h3>
+            <ul className="nh-why">
+              {chosen.map((g) => <li key={g.id}><b>{g.label}.</b> {g.blurb}</li>)}
+            </ul>
+            {shown.length > 0 ? (
+              <>
+                <div className="nh-bl">
+                  {shown.map((p) => (
+                    <button key={p.id} type="button" className="nh-bl-item" onClick={() => goToProduct(p.id)}>
+                      <span className="nh-bl-img">{imgOf(p) ? <img src={imgOf(p)} alt="" loading="lazy" /> : <b>{(p.name || "A")[0]}</b>}</span>
+                      <span className="nh-bl-n">{p.name}</span>
+                      <span className="nh-bl-p">{rupee(p.variants[0].price)} <small>{p.variants[0].label}</small></span>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="nh-btn nh-btn-gold nh-bl-add" onClick={() => { shown.forEach((p) => addToCart(p, 0, 1)); setAdded(true); }}>
+                  {added ? "Added to cart \u2713" : `Add this blend to cart \u00b7 ${rupee(total)}`}
+                </button>
+              </>
+            ) : (
+              <p className="nh-guide-hint" style={{ textAlign: "left" }}>These products are being stocked. Message us and we'll suggest the best fit.</p>
+            )}
+            <div className="nh-how">
+              <div><span>How much</span>{chosen.map((g) => <p key={g.id}>{chosen.length > 1 ? <b>{g.label}: </b> : null}{g.portion}</p>)}</div>
+              <div><span>How to enjoy</span>{chosen.map((g) => <p key={g.id}>{chosen.length > 1 ? <b>{g.label}: </b> : null}{g.tip}</p>)}</div>
+            </div>
+          </div>
+        )}
+        <p className="nh-guide-note">General nutrition information, not medical advice or a treatment for any condition. Dry fruits support a balanced diet; amounts shown are typical for healthy adults.</p>
+      </div>
+    </section>
+  );
+}
+
 export default function NewHome({
   products = [],
   categoryTiles = [],
@@ -328,6 +455,9 @@ export default function NewHome({
           </div>
         </section>
       )}
+
+      {/* NUTRITION GUIDE */}
+      <NutritionGuide products={products} settings={settings} goToProduct={goToProduct} addToCart={addToCart} waDigits={waDigits} />
 
       {/* GIFTING */}
       <section className="nh-gift" id="gifting">
@@ -652,4 +782,41 @@ const css = `
 @media(max-width:820px){.nh-map-grid{grid-template-columns:1fr}.nh-map-info{text-align:center}}
 @media(max-width:520px){.nh-gcards{grid-template-columns:1fr!important}.nh-rev-m{width:270px}}
 @media(prefers-reduced-motion:reduce){.nh-marq{overflow-x:auto}.nh-marq-track{animation:none!important}.nh-gcard:hover{transform:none}}
+
+/* nutrition guide */
+.nh-guide{background:linear-gradient(180deg,#f7f0de 0%,#fbf6e8 100%)}
+.nh-guide-head{text-align:center;max-width:640px;margin:0 auto 26px}
+.nh-guide-sub{margin:10px 0 0;color:rgba(33,29,26,.7);font-size:15px}
+.nh-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:860px;margin:0 auto}
+.nh-chip{font:inherit;font-size:14px;padding:11px 20px;border-radius:999px;border:1px solid rgba(15,58,46,.25);background:#fff;color:#0F3A2E;cursor:pointer;transition:all .25s}
+.nh-chip:hover{border-color:#C9A24B;transform:translateY(-2px)}
+.nh-chip.on{background:#0F3A2E;color:#F7F0DE;border-color:#0F3A2E;box-shadow:0 8px 20px rgba(15,58,46,.25)}
+.nh-caution-row{display:flex;gap:10px;align-items:flex-start;justify-content:center;max-width:620px;margin:20px auto 0;font-size:13px;color:rgba(33,29,26,.7);cursor:pointer;text-align:left}
+.nh-caution-row input{margin-top:3px;accent-color:#0F3A2E}
+.nh-guide-hint{text-align:center;margin:26px 0 0;color:rgba(33,29,26,.55);font-size:14px}
+.nh-gres{max-width:860px;margin:26px auto 0;background:#fff;border:1px solid rgba(201,162,75,.45);border-radius:24px;padding:28px;box-shadow:0 14px 36px rgba(15,58,46,.08)}
+.nh-gres h3{font-family:Lora,serif;font-size:22px;color:#0F3A2E;margin:0 0 12px}
+.nh-fade{animation:nhFade .5s ease both}
+@keyframes nhFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.nh-typing{display:flex;align-items:center;gap:6px;padding:22px 28px}
+.nh-typing span{width:8px;height:8px;border-radius:50%;background:#C9A24B;animation:nhDot 1s infinite ease-in-out}
+.nh-typing span:nth-child(2){animation-delay:.15s}.nh-typing span:nth-child(3){animation-delay:.3s}
+.nh-typing em{margin-left:8px;font-style:normal;color:rgba(33,29,26,.6);font-size:14px}
+@keyframes nhDot{0%,80%,100%{transform:scale(.6);opacity:.5}40%{transform:scale(1);opacity:1}}
+.nh-why{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.65;color:rgba(33,29,26,.8)}
+.nh-why b{color:#0F3A2E}
+.nh-bl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.nh-bl-item{font:inherit;text-align:left;background:#fbf6e8;border:1px solid rgba(15,58,46,.12);border-radius:16px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:transform .25s,border-color .25s}
+.nh-bl-item:hover{transform:translateY(-3px);border-color:#C9A24B}
+.nh-bl-img{aspect-ratio:1;border-radius:12px;overflow:hidden;background:#0F3A2E;display:flex;align-items:center;justify-content:center;color:#E3C57A;font-family:Lora,serif;font-size:28px}
+.nh-bl-img img{width:100%;height:100%;object-fit:cover}
+.nh-bl-n{font-size:13px;line-height:1.35;color:#211d1a;min-height:35px}
+.nh-bl-p{font-size:13px;font-weight:500;color:#0F3A2E}.nh-bl-p small{font-weight:400;opacity:.6}
+.nh-bl-add{margin:18px 0 6px;width:100%}
+.nh-how{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px;padding-top:18px;border-top:1px dashed rgba(15,58,46,.2);font-size:14px;line-height:1.6;color:rgba(33,29,26,.8)}
+.nh-how span{display:block;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#A9772F;margin-bottom:6px}
+.nh-how p{margin:0 0 6px}
+.nh-guide-note{max-width:700px;margin:18px auto 0;text-align:center;font-size:11.5px;line-height:1.6;color:rgba(33,29,26,.5)}
+@media(max-width:700px){.nh-gres{padding:20px 16px;border-radius:20px}.nh-how{grid-template-columns:1fr}.nh-chip{padding:10px 16px;font-size:13.5px}}
+@media(prefers-reduced-motion:reduce){.nh-fade{animation:none}.nh-typing span{animation:none}}
 `;
